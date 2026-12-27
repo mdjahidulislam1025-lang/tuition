@@ -36,6 +36,7 @@ import {
   type PolicyKey,
   type RefundRequestDoc,
   type SystemSettingsDoc,
+  type TutorProfileDoc,
   type TutorWalletDoc,
   type UserRole,
   type WalletTransactionDoc,
@@ -68,6 +69,7 @@ export function TuitionMediaApp() {
   const [acceptances, setAcceptances] = useState<PolicyAcceptanceDoc[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogDoc[]>([]);
   const [notifications, setNotifications] = useState<NotificationDoc[]>([]);
+  const [tutorProfiles, setTutorProfiles] = useState<TutorProfileDoc[]>([]);
   const [wallet, setWallet] = useState<TutorWalletDoc | null>(null);
   const [walletTransactions, setWalletTransactions] = useState<WalletTransactionDoc[]>([]);
 
@@ -75,7 +77,8 @@ export function TuitionMediaApp() {
     if (!isFirebaseConfigured) return;
     try {
       if (role === 'admin') {
-        const [p, r, c, e, rs, ca, pa, al] = await Promise.all([
+        const [tp, p, r, c, e, rs, ca, pa, al] = await Promise.all([
+          fetchScopedCollection<TutorProfileDoc>('tutorProfiles'),
           fetchScopedCollection<PaymentDoc>('payments'),
           fetchScopedCollection<RefundRequestDoc>('refundRequests'),
           fetchScopedCollection<ComplaintDoc>('complaints'),
@@ -85,6 +88,7 @@ export function TuitionMediaApp() {
           fetchScopedCollection<PolicyAcceptanceDoc>('policyAcceptances', undefined, undefined, 'acceptedAt'),
           fetchScopedCollection<AdminAuditLogDoc>('adminAuditLogs'),
         ]);
+        setTutorProfiles(tp);
         setPayments(p);
         setRefunds(r);
         setComplaints(c);
@@ -408,6 +412,7 @@ export function TuitionMediaApp() {
             adminId={authUser?.uid}
             settings={settings}
             onSettingsChange={setSettings}
+            tutorProfiles={tutorProfiles}
             payments={payments}
             refunds={refunds}
             complaints={complaints}

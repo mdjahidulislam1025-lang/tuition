@@ -87,8 +87,45 @@ export interface PrivateContactDoc {
   email: string;
   phoneNumber: string;
   address?: string;
+  currentLocation?: string;
+  otherContactInfo?: string;
+  whatsappNumber?: string;
+  fbLink?: string;
+  studentIdNumber?: string;
+  studentIdPath?: string;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
+  updatedAt?: unknown;
+}
+
+export interface TutorProfileDoc {
+  uid: string;
+  fullName: string;
+  gender: 'female' | 'male' | 'other' | 'prefer_not_to_say';
+  academicQualification?: string;
+  honoursDegree?: string;
+  university: string;
+  department?: string;
+  runningYear?: string;
+  honoursResult?: string;
+  hscCollege?: string;
+  hscGroup?: string;
+  hscResult?: string;
+  hscPassingYear?: string;
+  sscSchool?: string;
+  sscGroup?: string;
+  sscResult?: string;
+  sscPassingYear?: string;
+  religion?: string;
+  homeDistrict?: string;
+  experience?: string;
+  photoPath?: string;
+  hasStudentId?: boolean;
+  subjects?: string[];
+  preferredAreas?: string[];
+  verificationStatus: VerificationStatus;
+  safetyOptInCompanionNote?: boolean;
+  createdAt?: unknown;
   updatedAt?: unknown;
 }
 

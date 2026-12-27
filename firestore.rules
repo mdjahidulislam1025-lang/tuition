@@ -81,7 +81,9 @@ service cloud.firestore {
     function isValidPrivateContact(data, uid) {
       return data.keys().hasAll(['uid', 'email', 'phoneNumber', 'updatedAt']) &&
       data.keys().hasOnly([
-        'uid', 'email', 'phoneNumber', 'address',
+        'uid', 'email', 'phoneNumber', 'address', 'currentLocation',
+        'otherContactInfo', 'whatsappNumber', 'fbLink',
+        'studentIdNumber', 'studentIdPath',
         'emergencyContactName', 'emergencyContactPhone', 'updatedAt'
       ]) &&
       data.uid == uid &&
@@ -89,6 +91,12 @@ service cloud.firestore {
       isBoundedString(data.phoneNumber, 7, 32) &&
       data.phoneNumber.matches('^[+0-9\\-\\s]{7,20}$') &&
       isValidOptionalString(data, 'address', 300) &&
+      isValidOptionalString(data, 'currentLocation', 300) &&
+      isValidOptionalString(data, 'otherContactInfo', 300) &&
+      isValidOptionalString(data, 'whatsappNumber', 32) &&
+      isValidOptionalString(data, 'fbLink', 300) &&
+      isValidOptionalString(data, 'studentIdNumber', 80) &&
+      isValidOptionalString(data, 'studentIdPath', 400) &&
       isValidOptionalString(data, 'emergencyContactName', 120) &&
       isValidOptionalString(data, 'emergencyContactPhone', 32) &&
       data.updatedAt is timestamp;
@@ -99,14 +107,36 @@ service cloud.firestore {
         'uid', 'fullName', 'gender', 'university', 'verificationStatus', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'uid', 'fullName', 'gender', 'university', 'department', 'subjects',
-        'preferredAreas', 'verificationStatus', 'safetyOptInCompanionNote', 'createdAt', 'updatedAt'
+        'uid', 'fullName', 'gender', 'academicQualification', 'honoursDegree',
+        'university', 'department', 'runningYear', 'honoursResult',
+        'hscCollege', 'hscGroup', 'hscResult', 'hscPassingYear',
+        'sscSchool', 'sscGroup', 'sscResult', 'sscPassingYear',
+        'religion', 'homeDistrict', 'experience', 'photoPath', 'hasStudentId',
+        'subjects', 'preferredAreas', 'verificationStatus', 'safetyOptInCompanionNote',
+        'createdAt', 'updatedAt'
       ]) &&
       data.uid == uid &&
       isBoundedString(data.fullName, 2, 120) &&
       data.gender in ['female', 'male', 'other', 'prefer_not_to_say'] &&
+      isValidOptionalString(data, 'academicQualification', 120) &&
+      isValidOptionalString(data, 'honoursDegree', 120) &&
       isBoundedString(data.university, 2, 160) &&
       isValidOptionalString(data, 'department', 120) &&
+      isValidOptionalString(data, 'runningYear', 60) &&
+      isValidOptionalString(data, 'honoursResult', 60) &&
+      isValidOptionalString(data, 'hscCollege', 160) &&
+      isValidOptionalString(data, 'hscGroup', 60) &&
+      isValidOptionalString(data, 'hscResult', 40) &&
+      isValidOptionalString(data, 'hscPassingYear', 10) &&
+      isValidOptionalString(data, 'sscSchool', 160) &&
+      isValidOptionalString(data, 'sscGroup', 60) &&
+      isValidOptionalString(data, 'sscResult', 40) &&
+      isValidOptionalString(data, 'sscPassingYear', 10) &&
+      isValidOptionalString(data, 'religion', 60) &&
+      isValidOptionalString(data, 'homeDistrict', 80) &&
+      isValidOptionalString(data, 'experience', 1000) &&
+      isValidOptionalString(data, 'photoPath', 400) &&
+      (!('hasStudentId' in data) || data.hasStudentId is bool) &&
       (!('subjects' in data) || isValidStringArray(data.subjects, 20)) &&
       (!('preferredAreas' in data) || isValidStringArray(data.preferredAreas, 20)) &&
       data.verificationStatus in ['pending', 'verified', 'rejected'] &&
@@ -603,8 +633,12 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'fullName', 'gender', 'university', 'department', 'subjects',
-            'preferredAreas', 'safetyOptInCompanionNote', 'updatedAt'
+            'fullName', 'gender', 'academicQualification', 'honoursDegree',
+            'university', 'department', 'runningYear', 'honoursResult',
+            'hscCollege', 'hscGroup', 'hscResult', 'hscPassingYear',
+            'sscSchool', 'sscGroup', 'sscResult', 'sscPassingYear',
+            'religion', 'homeDistrict', 'experience', 'photoPath', 'hasStudentId',
+            'subjects', 'preferredAreas', 'safetyOptInCompanionNote', 'updatedAt'
           ])
         )
       );

@@ -6,8 +6,15 @@ service firebase.storage {
     }
 
     function isAdmin() {
-      return isSignedIn() &&
-        firestore.exists(/databases/ai-studio-tuitionmedia-366d960f-1db6-4708-a26c-335c621f1851/documents/admins/$(request.auth.uid));
+      return isSignedIn() && (
+        firestore.exists(/databases/ai-studio-tuitionmedia-366d960f-1db6-4708-a26c-335c621f1851/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'mdjahidulislam1025@gmail.com'
+      );
+    }
+
+    function isAllowedImageFile() {
+      return request.resource.size < 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
 
     function isAllowedEvidenceFile() {
@@ -21,6 +28,24 @@ service firebase.storage {
     // Default deny
     match /{allPaths=**} {
       allow read, write: if false;
+    }
+
+    // Tutor profile photos — owner can upload, signed-in users & admin can view
+    match /tutorPhotos/{uid}/{fileName} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        isAllowedImageFile();
+      allow delete: if false;
+    }
+
+    // Tutor Student ID documents — strictly owner and authorized Admin ONLY
+    match /studentIds/{uid}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        isAllowedEvidenceFile();
+      allow delete: if false;
     }
 
     // Confidential complaint evidence — strictly uploader and authorized Admin

@@ -8,6 +8,7 @@ import {
   RefreshCcw,
   ShieldAlert,
   ShieldCheck,
+  UserCheck,
 } from 'lucide-react';
 import type {
   ActiveTuitionDoc,
@@ -28,6 +29,7 @@ import { PaymentPanel } from './PaymentPanel';
 import { PolicyViewer } from './PolicyViewer';
 import { RefundPanel } from './RefundPanel';
 import { StatusBadge } from './StatusBadge';
+import { TutorProfilePanel } from './TutorProfilePanel';
 
 interface RoleDashboardProps {
   role: 'guardian' | 'tutor';
@@ -46,7 +48,7 @@ interface RoleDashboardProps {
   onRefresh?: () => void;
 }
 
-type DashboardSection = 'overview' | 'payments' | 'refunds' | 'complaints' | 'privacy' | 'policies' | 'notifications';
+type DashboardSection = 'overview' | 'profile' | 'payments' | 'refunds' | 'complaints' | 'privacy' | 'policies' | 'notifications';
 
 export function RoleDashboard({
   role,
@@ -76,6 +78,9 @@ export function RoleDashboard({
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     { id: 'overview', bn: 'ড্যাশবোর্ড ও টিউশন', en: 'Overview & Tuitions', icon: LayoutDashboard },
+    ...(role === 'tutor'
+      ? [{ id: 'profile' as const, bn: 'আমার টিউটর প্রোফাইল', en: 'My Tutor Profile', icon: UserCheck }]
+      : []),
     { id: 'payments', bn: 'পেমেন্ট ও কমিশন', en: 'Payments & Fees', icon: CreditCard },
     ...(role === 'tutor'
       ? [{ id: 'refunds' as const, bn: 'রিফান্ড ও ওয়ালেট', en: 'Refunds & Wallet', icon: RefreshCcw }]
@@ -234,6 +239,10 @@ export function RoleDashboard({
               )}
             </div>
           </>
+        )}
+
+        {section === 'profile' && role === 'tutor' && (
+          <TutorProfilePanel lang={lang} userId={userId} />
         )}
 
         {section === 'payments' && (

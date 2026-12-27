@@ -13,15 +13,18 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { ref, uploadBytes } from 'firebase/storage';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { z } from 'zod';
 import { db, functions, handleFirestoreError, OperationType, storage } from './firebase';
 import type {
   ComplaintCategory,
   ComplaintStatus,
   PolicyKey,
+  PrivateContactDoc,
   RefundCaseType,
   SystemSettingsDoc,
+  TutorProfileDoc,
+  VerificationStatus,
 } from '../types/tuition';
 
 const SAFE_ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
@@ -130,6 +133,49 @@ export async function uploadPaymentReceipt(
   const storageRef = ref(storage, storagePath);
   await uploadBytes(storageRef, file, { contentType: file.type });
   return storagePath;
+}
+
+export async function uploadTutorPhoto(uid: string, file: File): Promise<string> {
+  if (!storage) {
+    throw new Error('Firebase Storage is not configured yet.');
+  }
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('Photo must be a JPG, PNG, or WebP image.');
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('Photo must be under 5 MB.');
+  }
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
+  const storagePath = `tutorPhotos/${uid}/${Date.now()}_${safeName}`;
+  const storageRef = ref(storage, storagePath);
+  await uploadBytes(storageRef, file, { contentType: file.type });
+  return storagePath;
+}
+
+export async function uploadTutorStudentId(uid: string, file: File): Promise<string> {
+  if (!storage) {
+    throw new Error('Firebase Storage is not configured yet.');
+  }
+  if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)) {
+    throw new Error('Student ID must be JPG, PNG, WebP, or PDF.');
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error('Student ID file must be under 10 MB.');
+  }
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
+  const storagePath = `studentIds/${uid}/${Date.now()}_${safeName}`;
+  const storageRef = ref(storage, storagePath);
+  await uploadBytes(storageRef, file, { contentType: file.type });
+  return storagePath;
+}
+
+export async function getStorageFileUrl(storagePath: string): Promise<string | null> {
+  if (!storage || !storagePath) return null;
+  try {
+    return await getDownloadURL(ref(storage, storagePath));
+  } catch {
+    return null;
+  }
 }
 
 export async function recordPolicyAcceptances(
@@ -600,5 +646,112 @@ export async function fetchUserDoc(uid: string) {
     return snap.exists() ? snap.data() : null;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, `users/${uid}`);
+  }
+}
+
+export async function fetchTutorProfile(uid: string): Promise<TutorProfileDoc | null> {
+  const firestore = assertDb();
+  try {
+    const snap = await getDoc(doc(firestore, 'tutorProfiles', uid));
+    return snap.exists() ? (snap.data() as TutorProfileDoc) : null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `tutorProfiles/${uid}`);
+  }
+}
+
+export async function fetchPrivateContact(uid: string): Promise<PrivateContactDoc | null> {
+  const firestore = assertDb();
+  try {
+    const snap = await getDoc(doc(firestore, 'users', uid, 'private', 'contact'));
+    return snap.exists() ? (snap.data() as PrivateContactDoc) : null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `users/${uid}/private/contact`);
+  }
+}
+
+export async function updateTutorProfileAndContact(params: {
+  uid: string;
+  profile: Partial<TutorProfileDoc>;
+  contact: Partial<PrivateContactDoc>;
+}): Promise<void> {
+  const firestore = assertDb();
+  const batch = writeBatch(firestore);
+  const { uid, profile, contact } = params;
+
+  const cleanProfile: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  const allowedProfileKeys: Array<keyof TutorProfileDoc> = [
+    'fullName', 'gender', 'academicQualification', 'honoursDegree',
+    'university', 'department', 'runningYear', 'honoursResult',
+    'hscCollege', 'hscGroup', 'hscResult', 'hscPassingYear',
+    'sscSchool', 'sscGroup', 'sscResult', 'sscPassingYear',
+    'religion', 'homeDistrict', 'experience', 'photoPath', 'hasStudentId',
+  ];
+  for (const key of allowedProfileKeys) {
+    if (profile[key] !== undefined && profile[key] !== '') {
+      cleanProfile[key] = profile[key];
+    }
+  }
+  batch.update(doc(firestore, 'tutorProfiles', uid), cleanProfile);
+
+  if (profile.fullName) {
+    batch.update(doc(firestore, 'users', uid), {
+      displayName: String(profile.fullName).trim().slice(0, 120),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  const cleanContact: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  const allowedContactKeys: Array<keyof PrivateContactDoc> = [
+    'email', 'phoneNumber', 'currentLocation', 'address',
+    'otherContactInfo', 'whatsappNumber', 'fbLink',
+    'studentIdNumber', 'studentIdPath',
+  ];
+  for (const key of allowedContactKeys) {
+    if (contact[key] !== undefined && contact[key] !== '') {
+      cleanContact[key] = contact[key];
+    }
+  }
+  batch.update(doc(firestore, 'users', uid, 'private', 'contact'), cleanContact);
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `tutorProfiles/${uid}`);
+  }
+}
+
+export async function verifyTutorByAdmin(params: {
+  adminId: string;
+  tutorUid: string;
+  status: VerificationStatus;
+}): Promise<void> {
+  const firestore = assertDb();
+  try {
+    const batch = writeBatch(firestore);
+    batch.update(doc(firestore, 'tutorProfiles', params.tutorUid), {
+      verificationStatus: params.status,
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(firestore, 'users', params.tutorUid), {
+      verificationStatus: params.status,
+      updatedAt: serverTimestamp(),
+    });
+    const logId = makeId('log');
+    batch.set(doc(firestore, 'adminAuditLogs', logId), {
+      logId,
+      actorId: params.adminId,
+      action: `TUTOR_${params.status.toUpperCase()}`,
+      entityType: 'tutorProfiles',
+      entityId: params.tutorUid,
+      summary: `Tutor ${params.tutorUid} verification status set to ${params.status}.`,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `tutorProfiles/${params.tutorUid}`);
   }
 }

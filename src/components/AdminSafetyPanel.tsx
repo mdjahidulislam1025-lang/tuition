@@ -13,16 +13,20 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  UserCheck,
 } from 'lucide-react';
 import { isFirebaseConfigured } from '../lib/firebase';
 import {
   applyAccountRestriction,
+  fetchPrivateContact,
+  getStorageFileUrl,
   invokeDecideContactApproval,
   invokeProcessRefundDecision,
   invokeVerifyOfflinePayment,
   saveSystemSettings,
   updateComplaintByAdmin,
   updateEmergencyByAdmin,
+  verifyTutorByAdmin,
 } from '../lib/firestoreService';
 import type { ComplaintStatus } from '../types/tuition';
 import type {
@@ -35,9 +39,11 @@ import type {
   PaymentDoc,
   PolicyAcceptanceDoc,
   PolicyKey,
+  PrivateContactDoc,
   RefundCalculationBase,
   RefundRequestDoc,
   SystemSettingsDoc,
+  TutorProfileDoc,
 } from '../types/tuition';
 import { PolicyViewer } from './PolicyViewer';
 import { StatusBadge } from './StatusBadge';
@@ -54,13 +60,15 @@ export type AdminSubTab =
   | 'contact_approvals'
   | 'policy_acceptances'
   | 'financial_audit_logs'
-  | 'policy_versions';
+  | 'policy_versions'
+  | 'tutor_verification';
 
 interface AdminSafetyPanelProps {
   lang: Language;
   adminId?: string;
   settings: SystemSettingsDoc;
   onSettingsChange: (next: SystemSettingsDoc) => void;
+  tutorProfiles: TutorProfileDoc[];
   payments: PaymentDoc[];
   refunds: RefundRequestDoc[];
   complaints: ComplaintDoc[];
@@ -77,6 +85,7 @@ export function AdminSafetyPanel({
   adminId,
   settings,
   onSettingsChange,
+  tutorProfiles,
   payments,
   refunds,
   complaints,
@@ -87,7 +96,7 @@ export function AdminSafetyPanel({
   auditLogs,
   onRefresh,
 }: AdminSafetyPanelProps) {
-  const [subTab, setSubTab] = useState<AdminSubTab>('payment_policy');
+  const [subTab, setSubTab] = useState<AdminSubTab>('tutor_verification');
   const [draftSettings, setDraftSettings] = useState<SystemSettingsDoc>(settings);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -97,8 +106,38 @@ export function AdminSafetyPanel({
   const [restrictUserId, setRestrictUserId] = useState('');
   const [restrictAction, setRestrictAction] = useState<'warning' | 'temporary_suspension' | 'restricted' | 'permanent_ban' | 'protective_hold' | 'restored'>('warning');
   const [restrictReason, setRestrictReason] = useState('');
+  const [selectedTutor, setSelectedTutor] = useState<TutorProfileDoc | null>(null);
+  const [selectedTutorContact, setSelectedTutorContact] = useState<PrivateContactDoc | null>(null);
+  const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(null);
+  const [selectedIdUrl, setSelectedIdUrl] = useState<string | null>(null);
+  const [loadingTutorDetails, setLoadingTutorDetails] = useState(false);
+
+  const handleInspectTutor = async (tutor: TutorProfileDoc) => {
+    setSelectedTutor(tutor);
+    setSelectedTutorContact(null);
+    setSelectedPhotoUrl(null);
+    setSelectedIdUrl(null);
+    setLoadingTutorDetails(true);
+    try {
+      const [contact, photo] = await Promise.all([
+        fetchPrivateContact(tutor.uid),
+        tutor.photoPath ? getStorageFileUrl(tutor.photoPath) : Promise.resolve(null),
+      ]);
+      setSelectedTutorContact(contact);
+      setSelectedPhotoUrl(photo);
+      if (contact?.studentIdPath) {
+        const idUrl = await getStorageFileUrl(contact.studentIdPath);
+        setSelectedIdUrl(idUrl);
+      }
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Failed to load private tutor details.' });
+    } finally {
+      setLoadingTutorDetails(false);
+    }
+  };
 
   const menuItems: Array<{ id: AdminSubTab; bn: string; en: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: 'tutor_verification', bn: '০. Tutor Profiles & Verify', en: '0. Tutor Profiles & Verify', icon: UserCheck },
     { id: 'tutor_safety', bn: '১. Tutor Safety Policy', en: '1. Tutor Safety Policy', icon: ShieldCheck },
     { id: 'guardian_safety', bn: '২. Guardian Safety Policy', en: '2. Guardian Safety Policy', icon: ShieldCheck },
     { id: 'tutor_code_of_conduct', bn: '৩. Tutor Code of Conduct', en: '3. Tutor Code of Conduct', icon: BookOpenCheck },
@@ -250,6 +289,157 @@ export function AdminSafetyPanel({
               }`}
             >
               {feedback.text}
+            </div>
+          )}
+
+          {subTab === 'tutor_verification' && (
+            <div className="space-y-5">
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                  <h4 className="text-sm font-bold text-[#0B1633]">
+                    {lang === 'bn'
+                      ? 'নিবন্ধিত টিউটর তালিকা ও ভেরিফিকেশন'
+                      : 'Registered Tutor Profiles & Verification'}
+                  </h4>
+                  <span className="text-xs font-mono text-slate-500">{tutorProfiles.length} total</span>
+                </div>
+                {tutorProfiles.length === 0 ? (
+                  <div className="px-6 py-10 text-center text-sm text-slate-500">
+                    {lang === 'bn' ? 'কোনো টিউটর প্রোফাইল এখনো জমা হয়নি।' : 'No tutor profiles registered yet.'}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {tutorProfiles.map((t) => (
+                      <div key={t.uid} className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-[#0B1633] truncate">{t.fullName}</p>
+                          <p className="text-xs text-slate-600">
+                            {t.university}
+                            {t.department ? ` · ${t.department}` : ''}
+                            {t.homeDistrict ? ` · ${t.homeDistrict}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge status={t.verificationStatus} lang={lang} />
+                          <button
+                            type="button"
+                            onClick={() => handleInspectTutor(t)}
+                            className="px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] border border-blue-200 bg-blue-50 rounded-lg hover:bg-blue-100"
+                          >
+                            {lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Inspect Details'}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {selectedTutor && (
+                <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+                    <div className="flex items-center gap-4">
+                      {selectedPhotoUrl && (
+                        <img
+                          src={selectedPhotoUrl}
+                          alt={selectedTutor.fullName}
+                          className="w-16 h-16 rounded-xl object-cover border border-slate-200"
+                        />
+                      )}
+                      <div>
+                        <h4 className="text-base font-bold text-[#0B1633]">{selectedTutor.fullName}</h4>
+                        <p className="text-xs font-mono text-slate-500">{selectedTutor.uid}</p>
+                        <div className="mt-1">
+                          <StatusBadge status={selectedTutor.verificationStatus} lang={lang} />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!adminId) return;
+                          try {
+                            await verifyTutorByAdmin({ adminId, tutorUid: selectedTutor.uid, status: 'verified' });
+                            setSelectedTutor({ ...selectedTutor, verificationStatus: 'verified' });
+                            setFeedback({ type: 'ok', text: `Tutor ${selectedTutor.fullName} verified.` });
+                            onRefresh?.();
+                          } catch (err) {
+                            setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Verification failed.' });
+                          }
+                        }}
+                        className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800"
+                      >
+                        Verify Tutor
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!adminId) return;
+                          try {
+                            await verifyTutorByAdmin({ adminId, tutorUid: selectedTutor.uid, status: 'rejected' });
+                            setSelectedTutor({ ...selectedTutor, verificationStatus: 'rejected' });
+                            setFeedback({ type: 'ok', text: `Tutor ${selectedTutor.fullName} rejected.` });
+                            onRefresh?.();
+                          } catch (err) {
+                            setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Action failed.' });
+                          }
+                        }}
+                        className="px-3 py-1.5 text-xs font-semibold text-rose-700 border border-rose-300 rounded-lg hover:bg-rose-50"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                    <div><span className="text-slate-500 block">Qualification</span><strong className="text-[#0B1633]">{selectedTutor.academicQualification || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">Honours</span><strong className="text-[#0B1633]">{selectedTutor.honoursDegree || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">University / College</span><strong className="text-[#0B1633]">{selectedTutor.university}</strong></div>
+                    <div><span className="text-slate-500 block">Department</span><strong className="text-[#0B1633]">{selectedTutor.department || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">Running Year</span><strong className="text-[#0B1633]">{selectedTutor.runningYear || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">Honours Result</span><strong className="text-[#0B1633]">{selectedTutor.honoursResult || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">HSC</span><strong className="text-[#0B1633]">{[selectedTutor.hscCollege, selectedTutor.hscGroup, selectedTutor.hscResult, selectedTutor.hscPassingYear].filter(Boolean).join(' · ') || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">SSC</span><strong className="text-[#0B1633]">{[selectedTutor.sscSchool, selectedTutor.sscGroup, selectedTutor.sscResult, selectedTutor.sscPassingYear].filter(Boolean).join(' · ') || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">Home District / Religion</span><strong className="text-[#0B1633]">{selectedTutor.homeDistrict || '—'} · {selectedTutor.religion || '—'}</strong></div>
+                    <div className="sm:col-span-2 lg:col-span-3"><span className="text-slate-500 block">Experience</span><strong className="text-[#0B1633]">{selectedTutor.experience || '—'}</strong></div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-200">
+                    <p className="text-xs font-bold text-[#0B1633] mb-2">Private Contact &amp; Student ID (Admin Only)</p>
+                    {loadingTutorDetails ? (
+                      <p className="text-xs text-slate-500">Loading private contact details...</p>
+                    ) : selectedTutorContact ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                        <div><span className="text-slate-500 block">Contact No</span><strong className="font-mono text-[#0B1633]">{selectedTutorContact.phoneNumber}</strong></div>
+                        <div><span className="text-slate-500 block">Email</span><strong className="text-[#0B1633]">{selectedTutorContact.email}</strong></div>
+                        <div><span className="text-slate-500 block">WhatsApp</span><strong className="font-mono text-[#0B1633]">{selectedTutorContact.whatsappNumber || '—'}</strong></div>
+                        <div><span className="text-slate-500 block">Other Contact</span><strong className="text-[#0B1633]">{selectedTutorContact.otherContactInfo || '—'}</strong></div>
+                        <div><span className="text-slate-500 block">Correct Location</span><strong className="text-[#0B1633]">{selectedTutorContact.currentLocation || selectedTutorContact.address || '—'}</strong></div>
+                        <div><span className="text-slate-500 block">Student ID No</span><strong className="font-mono text-[#0B1633]">{selectedTutorContact.studentIdNumber || '—'}</strong></div>
+                        {selectedTutorContact.fbLink && (
+                          <div className="sm:col-span-2">
+                            <span className="text-slate-500 block">FB ID Link</span>
+                            <a href={selectedTutorContact.fbLink} target="_blank" rel="noreferrer" className="text-[#1D4ED8] font-semibold hover:underline break-all">
+                              {selectedTutorContact.fbLink}
+                            </a>
+                          </div>
+                        )}
+                        {selectedIdUrl && (
+                          <div>
+                            <span className="text-slate-500 block">Student ID Card</span>
+                            <a href={selectedIdUrl} target="_blank" rel="noreferrer" className="text-[#1D4ED8] font-semibold hover:underline">
+                              Open Uploaded Student ID →
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-500">No private contact record found.</p>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
