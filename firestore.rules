@@ -1,0 +1,986 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Primitives (Eight Pillars)
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'mdjahidulislam1025@gmail.com'
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUser(data, uid) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'role', 'accountStatus',
+        'verificationStatus', 'preferredLanguage', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'role', 'accountStatus', 'verificationStatus',
+        'preferredLanguage', 'codeOfConductAcceptedVersion', 'policyVersionAccepted',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.uid == uid &&
+      isValidId(data.uid) &&
+      isBoundedString(data.displayName, 2, 120) &&
+      data.role in ['guardian', 'tutor', 'admin'] &&
+      data.accountStatus in ['active', 'warning', 'restricted', 'suspended', 'banned'] &&
+      data.verificationStatus in ['pending', 'verified', 'rejected'] &&
+      data.preferredLanguage in ['bn', 'en'] &&
+      isValidOptionalString(data, 'codeOfConductAcceptedVersion', 32) &&
+      isValidOptionalString(data, 'policyVersionAccepted', 32) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'phoneNumber', 'updatedAt']) &&
+      data.keys().hasOnly([
+        'uid', 'email', 'phoneNumber', 'address',
+        'emergencyContactName', 'emergencyContactPhone', 'updatedAt'
+      ]) &&
+      data.uid == uid &&
+      isBoundedString(data.email, 3, 180) &&
+      isBoundedString(data.phoneNumber, 7, 32) &&
+      data.phoneNumber.matches('^[+0-9\\-\\s]{7,20}$') &&
+      isValidOptionalString(data, 'address', 300) &&
+      isValidOptionalString(data, 'emergencyContactName', 120) &&
+      isValidOptionalString(data, 'emergencyContactPhone', 32) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTutorProfile(data, uid) {
+      return data.keys().hasAll([
+        'uid', 'fullName', 'gender', 'university', 'verificationStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'fullName', 'gender', 'university', 'department', 'subjects',
+        'preferredAreas', 'verificationStatus', 'safetyOptInCompanionNote', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid == uid &&
+      isBoundedString(data.fullName, 2, 120) &&
+      data.gender in ['female', 'male', 'other', 'prefer_not_to_say'] &&
+      isBoundedString(data.university, 2, 160) &&
+      isValidOptionalString(data, 'department', 120) &&
+      (!('subjects' in data) || isValidStringArray(data.subjects, 20)) &&
+      (!('preferredAreas' in data) || isValidStringArray(data.preferredAreas, 20)) &&
+      data.verificationStatus in ['pending', 'verified', 'rejected'] &&
+      (!('safetyOptInCompanionNote' in data) || data.safetyOptInCompanionNote is bool) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidGuardianProfile(data, uid) {
+      return data.keys().hasAll([
+        'uid', 'fullName', 'area', 'city', 'verificationStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'fullName', 'area', 'city', 'blockedTutorIds',
+        'verificationStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid == uid &&
+      isBoundedString(data.fullName, 2, 120) &&
+      isBoundedString(data.area, 2, 120) &&
+      isBoundedString(data.city, 2, 80) &&
+      (!('blockedTutorIds' in data) || isValidStringArray(data.blockedTutorIds, 50)) &&
+      data.verificationStatus in ['pending', 'verified', 'rejected'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTuitionPost(data, postId) {
+      return data.keys().hasAll([
+        'postId', 'guardianId', 'title', 'studentClass', 'area',
+        'monthlySalary', 'weeklyClassCount', 'dailyClassDurationMinutes',
+        'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'postId', 'guardianId', 'title', 'studentClass', 'subjects', 'area',
+        'monthlySalary', 'weeklyClassCount', 'dailyClassDurationMinutes',
+        'salaryPaymentDay', 'preferredTutorGender', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.postId == postId &&
+      isValidId(data.guardianId) &&
+      isBoundedString(data.title, 4, 140) &&
+      isBoundedString(data.studentClass, 1, 60) &&
+      (!('subjects' in data) || isValidStringArray(data.subjects, 15)) &&
+      isBoundedString(data.area, 2, 120) &&
+      data.monthlySalary is number && data.monthlySalary > 0 && data.monthlySalary <= 500000 &&
+      data.weeklyClassCount is number && data.weeklyClassCount >= 1 && data.weeklyClassCount <= 7 &&
+      data.dailyClassDurationMinutes is number && data.dailyClassDurationMinutes >= 30 && data.dailyClassDurationMinutes <= 480 &&
+      (!('salaryPaymentDay' in data) || (data.salaryPaymentDay is number && data.salaryPaymentDay >= 1 && data.salaryPaymentDay <= 31)) &&
+      (!('preferredTutorGender' in data) || data.preferredTutorGender in ['any', 'female', 'male']) &&
+      data.status in ['open', 'assigned', 'closed', 'cancelled'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTuitionApplication(data, applicationId) {
+      return data.keys().hasAll([
+        'applicationId', 'postId', 'guardianId', 'tutorId', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'applicationId', 'postId', 'guardianId', 'tutorId',
+        'coverNote', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.applicationId == applicationId &&
+      isValidId(data.postId) &&
+      isValidId(data.guardianId) &&
+      isValidId(data.tutorId) &&
+      isValidOptionalString(data, 'coverNote', 600) &&
+      data.status in ['pending', 'shortlisted', 'accepted', 'rejected', 'withdrawn'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidActiveTuition(data, tuitionId) {
+      return data.keys().hasAll([
+        'tuitionId', 'guardianId', 'tutorId', 'title', 'monthlyTuitionSalary',
+        'salaryPaymentDate', 'weeklyClassCount', 'dailyClassDurationMinutes',
+        'dueSalary', 'guardianPaidStatus', 'guardianPaidAmount', 'status',
+        'safetyHoldActive', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'tuitionId', 'postId', 'guardianId', 'tutorId', 'title', 'monthlyTuitionSalary',
+        'salaryPaymentDate', 'weeklyClassCount', 'dailyClassDurationMinutes',
+        'dueSalary', 'guardianPaidStatus', 'guardianPaidAmount', 'status',
+        'safetyHoldActive', 'createdAt', 'updatedAt'
+      ]) &&
+      data.tuitionId == tuitionId &&
+      isValidOptionalString(data, 'postId', 128) &&
+      isValidId(data.guardianId) &&
+      isValidId(data.tutorId) &&
+      isBoundedString(data.title, 3, 140) &&
+      data.monthlyTuitionSalary is number && data.monthlyTuitionSalary > 0 &&
+      isBoundedString(data.salaryPaymentDate, 1, 40) &&
+      data.weeklyClassCount is number && data.weeklyClassCount >= 1 && data.weeklyClassCount <= 7 &&
+      data.dailyClassDurationMinutes is number && data.dailyClassDurationMinutes >= 30 &&
+      data.dueSalary is number && data.dueSalary >= 0 &&
+      data.guardianPaidStatus in ['none', 'partial', 'full'] &&
+      data.guardianPaidAmount is number && data.guardianPaidAmount >= 0 &&
+      data.status in ['active', 'paused_safety', 'cancellation_requested', 'cancelled', 'completed'] &&
+      data.safetyHoldActive is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, conversationId) {
+      return data.keys().hasAll([
+        'conversationId', 'guardianId', 'tutorId', 'contactApproved',
+        'blocked', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'conversationId', 'tuitionId', 'guardianId', 'tutorId',
+        'contactApproved', 'blocked', 'lastMessageText', 'createdAt', 'updatedAt'
+      ]) &&
+      data.conversationId == conversationId &&
+      isValidOptionalString(data, 'tuitionId', 128) &&
+      isValidId(data.guardianId) &&
+      isValidId(data.tutorId) &&
+      data.contactApproved is bool &&
+      data.blocked is bool &&
+      isValidOptionalString(data, 'lastMessageText', 400) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, messageId, conversationId) {
+      return data.keys().hasAll([
+        'messageId', 'conversationId', 'senderId', 'recipientId',
+        'body', 'flaggedForContactLeak', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'messageId', 'conversationId', 'senderId', 'recipientId',
+        'body', 'flaggedForContactLeak', 'createdAt'
+      ]) &&
+      data.messageId == messageId &&
+      data.conversationId == conversationId &&
+      isValidId(data.senderId) &&
+      isValidId(data.recipientId) &&
+      isBoundedString(data.body, 1, 1500) &&
+      data.flaggedForContactLeak is bool &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidPayment(data, paymentId) {
+      return data.keys().hasAll([
+        'paymentId', 'tuitionId', 'payerId', 'payerRole', 'feeType',
+        'method', 'amount', 'currency', 'transactionId', 'status',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'paymentId', 'tuitionId', 'payerId', 'payerRole', 'counterpartyId',
+        'feeType', 'method', 'amount', 'currency', 'transactionId',
+        'receiptPath', 'notes', 'status', 'verifiedBy', 'verifiedAt',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.paymentId == paymentId &&
+      isValidId(data.tuitionId) &&
+      isValidId(data.payerId) &&
+      data.payerRole in ['guardian', 'tutor'] &&
+      isValidOptionalString(data, 'counterpartyId', 128) &&
+      data.feeType in ['tutor_media_fee', 'guardian_service_fee', 'monthly_salary'] &&
+      data.method in ['direct_offline', 'online_gateway'] &&
+      data.amount is number && data.amount > 0 && data.amount <= 1000000 &&
+      data.currency == 'BDT' &&
+      isBoundedString(data.transactionId, 4, 120) &&
+      isValidOptionalString(data, 'receiptPath', 400) &&
+      isValidOptionalString(data, 'notes', 500) &&
+      data.status in ['pending_verification', 'gateway_pending', 'verified_paid', 'failed', 'rejected'] &&
+      isValidOptionalString(data, 'verifiedBy', 128) &&
+      (!('verifiedAt' in data) || data.verifiedAt is timestamp) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidRefundRequest(data, refundId) {
+      return data.keys().hasAll([
+        'refundId', 'tuitionId', 'tutorId', 'caseType', 'serviceChargePaid',
+        'guardianPaymentStatus', 'reason', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'refundId', 'tuitionId', 'tutorId', 'guardianId', 'caseType',
+        'serviceChargePaid', 'guardianPaymentStatus', 'calculatedRefundAmount',
+        'appliedChargePercent', 'calculationBaseUsed', 'reason', 'status',
+        'adminDecisionNote', 'reviewedBy', 'evidencePath', 'createdAt', 'updatedAt'
+      ]) &&
+      data.refundId == refundId &&
+      isValidId(data.tuitionId) &&
+      isValidId(data.tutorId) &&
+      isValidOptionalString(data, 'guardianId', 128) &&
+      data.caseType in ['no_payment', 'partial_payment', 'full_payment', 'voluntary_cancellation', 'safety_misconduct'] &&
+      data.serviceChargePaid is number && data.serviceChargePaid >= 0 &&
+      data.guardianPaymentStatus in ['none', 'partial', 'full'] &&
+      (!('calculatedRefundAmount' in data) || (data.calculatedRefundAmount is number && data.calculatedRefundAmount >= 0)) &&
+      (!('appliedChargePercent' in data) || (data.appliedChargePercent is number && data.appliedChargePercent >= 0 && data.appliedChargePercent <= 100)) &&
+      isValidOptionalString(data, 'calculationBaseUsed', 80) &&
+      isBoundedString(data.reason, 10, 1500) &&
+      data.status in ['refund_requested', 'under_review', 'approved', 'rejected', 'refunded_to_wallet'] &&
+      isValidOptionalString(data, 'adminDecisionNote', 1000) &&
+      isValidOptionalString(data, 'reviewedBy', 128) &&
+      isValidOptionalString(data, 'evidencePath', 400) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidComplaint(data, complaintId) {
+      return data.keys().hasAll([
+        'complaintId', 'reporterId', 'reporterRole', 'againstUserId',
+        'category', 'incidentDate', 'description', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'complaintId', 'reporterId', 'reporterRole', 'againstUserId', 'tuitionId',
+        'category', 'incidentDate', 'incidentTime', 'description', 'transactionId',
+        'status', 'adminInternalNotes', 'resolutionSummary', 'createdAt', 'updatedAt'
+      ]) &&
+      data.complaintId == complaintId &&
+      isValidId(data.reporterId) &&
+      data.reporterRole in ['guardian', 'tutor'] &&
+      isValidId(data.againstUserId) &&
+      isValidOptionalString(data, 'tuitionId', 128) &&
+      data.category in [
+        'safety_issue', 'harassment', 'threat', 'fraud', 'payment_dispute',
+        'unprofessional_behaviour', 'tuition_cancellation', 'privacy_violation', 'other'
+      ] &&
+      isBoundedString(data.incidentDate, 6, 20) &&
+      isValidOptionalString(data, 'incidentTime', 20) &&
+      isBoundedString(data.description, 15, 3000) &&
+      isValidOptionalString(data, 'transactionId', 120) &&
+      data.status in ['submitted', 'under_review', 'need_more_information', 'investigation', 'resolved', 'rejected'] &&
+      isValidOptionalString(data, 'adminInternalNotes', 2000) &&
+      isValidOptionalString(data, 'resolutionSummary', 1000) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidEvidence(data, evidenceId) {
+      return data.keys().hasAll([
+        'evidenceId', 'complaintId', 'uploaderId', 'evidenceType',
+        'storagePath', 'fileName', 'mimeType', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'evidenceId', 'complaintId', 'uploaderId', 'evidenceType',
+        'storagePath', 'fileName', 'mimeType', 'retentionUntil', 'createdAt'
+      ]) &&
+      data.evidenceId == evidenceId &&
+      isValidId(data.complaintId) &&
+      isValidId(data.uploaderId) &&
+      data.evidenceType in ['screenshot', 'chat_evidence', 'payment_receipt', 'other_document'] &&
+      isBoundedString(data.storagePath, 4, 400) &&
+      isBoundedString(data.fileName, 1, 200) &&
+      isBoundedString(data.mimeType, 3, 100) &&
+      (!('retentionUntil' in data) || data.retentionUntil is timestamp) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidEmergencyReport(data, reportId) {
+      return data.keys().hasAll([
+        'reportId', 'reporterId', 'reporterRole', 'description',
+        'requestImmediatePause', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'reportId', 'reporterId', 'reporterRole', 'tuitionId', 'locationSummary',
+        'description', 'requestImmediatePause', 'status', 'adminActionNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.reportId == reportId &&
+      isValidId(data.reporterId) &&
+      data.reporterRole in ['guardian', 'tutor'] &&
+      isValidOptionalString(data, 'tuitionId', 128) &&
+      isValidOptionalString(data, 'locationSummary', 250) &&
+      isBoundedString(data.description, 10, 2000) &&
+      data.requestImmediatePause is bool &&
+      data.status in ['open', 'acknowledged', 'safety_hold_applied', 'resolved'] &&
+      isValidOptionalString(data, 'adminActionNote', 1000) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidContactApproval(data, approvalId) {
+      return data.keys().hasAll([
+        'approvalId', 'tuitionId', 'guardianId', 'tutorId',
+        'guardianConsented', 'tutorConsented', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'approvalId', 'tuitionId', 'guardianId', 'tutorId',
+        'guardianConsented', 'tutorConsented', 'status',
+        'approvedBy', 'revokedReason', 'createdAt', 'updatedAt'
+      ]) &&
+      data.approvalId == approvalId &&
+      isValidId(data.tuitionId) &&
+      isValidId(data.guardianId) &&
+      isValidId(data.tutorId) &&
+      data.guardianConsented is bool &&
+      data.tutorConsented is bool &&
+      data.status in ['awaiting_consent', 'pending_admin', 'approved', 'revoked', 'rejected'] &&
+      isValidOptionalString(data, 'approvedBy', 128) &&
+      isValidOptionalString(data, 'revokedReason', 400) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPolicyDocument(data, policyKey) {
+      return data.keys().hasAll([
+        'policyKey', 'version', 'titleBn', 'titleEn', 'bodyBn', 'bodyEn',
+        'requiresReacceptance', 'published', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'policyKey', 'version', 'titleBn', 'titleEn', 'summaryBn', 'summaryEn',
+        'bodyBn', 'bodyEn', 'requiresReacceptance', 'published', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.policyKey == policyKey &&
+      data.policyKey in [
+        'terms', 'privacy', 'tutor_safety', 'guardian_safety',
+        'tutor_code_of_conduct', 'payment_policy', 'refund_policy', 'harassment_policy'
+      ] &&
+      isBoundedString(data.version, 1, 32) &&
+      isBoundedString(data.titleBn, 2, 160) &&
+      isBoundedString(data.titleEn, 2, 160) &&
+      isValidOptionalString(data, 'summaryBn', 1000) &&
+      isValidOptionalString(data, 'summaryEn', 1000) &&
+      isBoundedString(data.bodyBn, 10, 20000) &&
+      isBoundedString(data.bodyEn, 10, 20000) &&
+      data.requiresReacceptance is bool &&
+      data.published is bool &&
+      isValidOptionalString(data, 'updatedBy', 128) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPolicyAcceptance(data, acceptanceId) {
+      return data.keys().hasAll([
+        'acceptanceId', 'userId', 'userRole', 'policyKey',
+        'acceptedPolicyName', 'policyVersion', 'acceptanceDate', 'acceptedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'acceptanceId', 'userId', 'userRole', 'policyKey',
+        'acceptedPolicyName', 'policyVersion', 'acceptanceDate', 'acceptedAt'
+      ]) &&
+      data.acceptanceId == acceptanceId &&
+      isValidId(data.userId) &&
+      data.userRole in ['guardian', 'tutor'] &&
+      isBoundedString(data.policyKey, 2, 64) &&
+      isBoundedString(data.acceptedPolicyName, 2, 160) &&
+      isBoundedString(data.policyVersion, 1, 32) &&
+      isBoundedString(data.acceptanceDate, 6, 20) &&
+      data.acceptedAt is timestamp;
+    }
+
+    function isValidRestriction(data, restrictionId) {
+      return data.keys().hasAll([
+        'restrictionId', 'targetUserId', 'actionType', 'reason',
+        'active', 'appliedBy', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'restrictionId', 'targetUserId', 'actionType', 'reason',
+        'relatedComplaintId', 'expiresAt', 'active', 'appliedBy', 'createdAt'
+      ]) &&
+      data.restrictionId == restrictionId &&
+      isValidId(data.targetUserId) &&
+      data.actionType in ['warning', 'temporary_suspension', 'restricted', 'permanent_ban', 'protective_hold', 'restored'] &&
+      isBoundedString(data.reason, 5, 1000) &&
+      isValidOptionalString(data, 'relatedComplaintId', 128) &&
+      (!('expiresAt' in data) || data.expiresAt is timestamp) &&
+      data.active is bool &&
+      isValidId(data.appliedBy) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data, logId) {
+      return data.keys().hasAll([
+        'logId', 'actorId', 'action', 'entityType', 'entityId', 'summary', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'logId', 'actorId', 'action', 'entityType', 'entityId', 'summary', 'createdAt'
+      ]) &&
+      data.logId == logId &&
+      isValidId(data.actorId) &&
+      isBoundedString(data.action, 2, 120) &&
+      isBoundedString(data.entityType, 2, 80) &&
+      isBoundedString(data.entityId, 1, 128) &&
+      isBoundedString(data.summary, 3, 1000) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data, notificationId) {
+      return data.keys().hasAll([
+        'notificationId', 'userId', 'title', 'body', 'category', 'read', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'notificationId', 'userId', 'title', 'body', 'category', 'read', 'createdAt'
+      ]) &&
+      data.notificationId == notificationId &&
+      isValidId(data.userId) &&
+      isBoundedString(data.title, 2, 140) &&
+      isBoundedString(data.body, 2, 500) &&
+      data.category in ['safety', 'payment', 'refund', 'complaint', 'contact', 'policy', 'account'] &&
+      data.read is bool &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidSystemSettings(data) {
+      return data.keys().hasAll([
+        'tutorMediaFeePercent', 'guardianServiceFeePercent', 'noPaymentRefundPercent',
+        'noPaymentDeadlineDays', 'partialPaymentChargePercent', 'fullPaymentChargePercent',
+        'refundCalculationBase', 'paymentGatewayStatus', 'activePolicyVersion', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'tutorMediaFeePercent', 'guardianServiceFeePercent', 'guardianFeeIsAdditive',
+        'guardianFeeRefundTreatment', 'noPaymentRefundPercent', 'noPaymentDeadlineDays',
+        'partialPaymentChargePercent', 'fullPaymentChargePercent', 'refundCalculationBase',
+        'refundApprovalRequired', 'walletAdjustmentEnabled', 'refundEligibilityNote',
+        'paymentGatewayStatus', 'evidenceRetentionDays', 'activePolicyVersion',
+        'updatedBy', 'updatedAt'
+      ]) &&
+      data.tutorMediaFeePercent is number && data.tutorMediaFeePercent >= 0 && data.tutorMediaFeePercent <= 100 &&
+      data.guardianServiceFeePercent is number && data.guardianServiceFeePercent >= 0 && data.guardianServiceFeePercent <= 100 &&
+      data.noPaymentRefundPercent is number && data.noPaymentRefundPercent >= 0 && data.noPaymentRefundPercent <= 100 &&
+      data.noPaymentDeadlineDays is number && data.noPaymentDeadlineDays >= 1 && data.noPaymentDeadlineDays <= 90 &&
+      data.partialPaymentChargePercent is number && data.partialPaymentChargePercent >= 0 && data.partialPaymentChargePercent <= 100 &&
+      data.fullPaymentChargePercent is number && data.fullPaymentChargePercent >= 0 && data.fullPaymentChargePercent <= 100 &&
+      data.refundCalculationBase in ['unconfirmed_pending_admin', 'monthly_tuition_salary', 'tutor_media_fee_paid', 'received_salary_amount'] &&
+      data.paymentGatewayStatus in ['integration_pending', 'sandbox', 'live'] &&
+      isBoundedString(data.activePolicyVersion, 1, 32) &&
+      isValidOptionalString(data, 'refundEligibilityNote', 600) &&
+      isValidOptionalString(data, 'updatedBy', 128) &&
+      data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules (All 22+ Collections)
+    // -------------------------------------------------------------------------
+
+    // Trusted Admin Allowlist (Read own entry or admin; no client writes)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Public-safe User summaries (NO phone numbers stored here)
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidUser(incoming(), uid) &&
+        incoming().role in ['guardian', 'tutor'] &&
+        incoming().accountStatus == 'active' &&
+        incoming().verificationStatus == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(uid) && isValidUser(incoming(), uid) && (
+        isAdmin() || (
+          isOwner(uid) &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().accountStatus == existing().accountStatus &&
+          incoming().verificationStatus == existing().verificationStatus &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'preferredLanguage', 'codeOfConductAcceptedVersion',
+            'policyVersionAccepted', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if false;
+
+      // STRICT PII ISOLATION: Phone number, email, address
+      match /private/contact {
+        allow get: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin());
+        allow list: if false;
+        allow create: if isVerified() && isValidId(uid) && isOwner(uid) &&
+          isValidPrivateContact(incoming(), uid) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(uid) &&
+          isValidPrivateContact(incoming(), uid) &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || isOwner(uid));
+        allow delete: if false;
+      }
+    }
+
+    // Tutor Profiles (no phone numbers)
+    match /tutorProfiles/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().verificationStatus == 'verified');
+      allow create: if isVerified() && isValidId(uid) && isOwner(uid) &&
+        isValidTutorProfile(incoming(), uid) &&
+        incoming().verificationStatus == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(uid) && isValidTutorProfile(incoming(), uid) && (
+        isAdmin() || (
+          isOwner(uid) &&
+          incoming().uid == existing().uid &&
+          incoming().verificationStatus == existing().verificationStatus &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'gender', 'university', 'department', 'subjects',
+            'preferredAreas', 'safetyOptInCompanionNote', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if false;
+    }
+
+    // Guardian Profiles (no phone numbers)
+    match /guardianProfiles/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(uid) && isOwner(uid) &&
+        isValidGuardianProfile(incoming(), uid) &&
+        incoming().verificationStatus == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(uid) && isValidGuardianProfile(incoming(), uid) && (
+        isAdmin() || (
+          isOwner(uid) &&
+          incoming().uid == existing().uid &&
+          incoming().verificationStatus == existing().verificationStatus &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'area', 'city', 'blockedTutorIds', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if false;
+    }
+
+    // Tuition Posts
+    match /tuitionPosts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (
+        existing().status == 'open' || existing().guardianId == request.auth.uid || isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && (existing().status == 'open' || existing().guardianId == request.auth.uid));
+      allow create: if isVerified() && isValidId(postId) &&
+        isValidTuitionPost(incoming(), postId) &&
+        incoming().guardianId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(postId) && isValidTuitionPost(incoming(), postId) && (
+        isAdmin() || (
+          existing().guardianId == request.auth.uid &&
+          existing().status != 'cancelled' &&
+          incoming().guardianId == existing().guardianId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'studentClass', 'subjects', 'area', 'monthlySalary',
+            'weeklyClassCount', 'dailyClassDurationMinutes', 'salaryPaymentDay',
+            'preferredTutorGender', 'status', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Tuition Applications
+    match /tuitionApplications/{applicationId} {
+      allow get: if isSignedIn() && isValidId(applicationId) && (
+        existing().tutorId == request.auth.uid ||
+        existing().guardianId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && (
+        existing().tutorId == request.auth.uid || existing().guardianId == request.auth.uid
+      ));
+      allow create: if isVerified() && isValidId(applicationId) &&
+        isValidTuitionApplication(incoming(), applicationId) &&
+        incoming().tutorId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/tuitionPosts/$(incoming().postId));
+      allow update: if isVerified() && isValidId(applicationId) && isValidTuitionApplication(incoming(), applicationId) && (
+        isAdmin() ||
+        (existing().tutorId == request.auth.uid &&
+          incoming().status == 'withdrawn' &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        (existing().guardianId == request.auth.uid &&
+          incoming().status in ['shortlisted', 'accepted', 'rejected'] &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+      );
+      allow delete: if false;
+    }
+
+    // Active Tuitions
+    match /activeTuitions/{tuitionId} {
+      allow get: if isSignedIn() && isValidId(tuitionId) && (
+        existing().guardianId == request.auth.uid ||
+        existing().tutorId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && (
+        existing().guardianId == request.auth.uid || existing().tutorId == request.auth.uid
+      ));
+      allow create: if isAdmin() && isValidId(tuitionId) && isValidActiveTuition(incoming(), tuitionId);
+      allow update: if isVerified() && isValidId(tuitionId) && isValidActiveTuition(incoming(), tuitionId) && (
+        isAdmin() || (
+          (existing().guardianId == request.auth.uid || existing().tutorId == request.auth.uid) &&
+          existing().status != 'cancelled' &&
+          incoming().status in ['paused_safety', 'cancellation_requested'] &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'safetyHoldActive', 'updatedAt'])
+        )
+      );
+      allow delete: if false;
+    }
+
+    // Conversations & Messages (Master Gate subcollection)
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && (
+        existing().guardianId == request.auth.uid ||
+        existing().tutorId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && (
+        existing().guardianId == request.auth.uid || existing().tutorId == request.auth.uid
+      ));
+      allow create: if isVerified() && isValidId(conversationId) &&
+        isValidConversation(incoming(), conversationId) &&
+        (incoming().guardianId == request.auth.uid || incoming().tutorId == request.auth.uid) &&
+        incoming().contactApproved == false &&
+        incoming().blocked == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(conversationId) && isValidConversation(incoming(), conversationId) && (
+        isAdmin() || (
+          (existing().guardianId == request.auth.uid || existing().tutorId == request.auth.uid) &&
+          incoming().contactApproved == existing().contactApproved &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'blocked', 'updatedAt'])
+        )
+      );
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() && isValidId(conversationId) && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/conversations/$(conversationId)).data.guardianId == request.auth.uid ||
+          get(/databases/$(database)/documents/conversations/$(conversationId)).data.tutorId == request.auth.uid
+        );
+        allow create: if isVerified() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidMessage(incoming(), messageId, conversationId) &&
+          incoming().senderId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/conversations/$(conversationId)).data.blocked == false &&
+          (
+            get(/databases/$(database)/documents/conversations/$(conversationId)).data.guardianId == request.auth.uid ||
+            get(/databases/$(database)/documents/conversations/$(conversationId)).data.tutorId == request.auth.uid
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // Top-level messages collection (locked to admin/migration safety)
+    match /messages/{messageId} {
+      allow get, list: if isAdmin() || (isSignedIn() && (
+        existing().senderId == request.auth.uid || existing().recipientId == request.auth.uid
+      ));
+      allow create, update, delete: if false;
+    }
+
+    // Payments (No self-verification allowed!)
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && (
+        existing().payerId == request.auth.uid ||
+        existing().counterpartyId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().payerId == request.auth.uid);
+      allow create: if isVerified() && isValidId(paymentId) &&
+        isValidPayment(incoming(), paymentId) &&
+        incoming().payerId == request.auth.uid &&
+        incoming().status in ['pending_verification', 'gateway_pending'] &&
+        !('verifiedBy' in incoming()) &&
+        !('verifiedAt' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(paymentId) &&
+        isValidPayment(incoming(), paymentId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Tutor Wallets (NEVER client-writable!)
+    match /tutorWallets/{tutorId} {
+      allow get: if isSignedIn() && isValidId(tutorId) && (isOwner(tutorId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Wallet Transactions (Immutable ledger — NEVER client-writable!)
+    match /walletTransactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (existing().tutorId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().tutorId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    // Refund Requests
+    match /refundRequests/{refundId} {
+      allow get: if isSignedIn() && isValidId(refundId) && (
+        existing().tutorId == request.auth.uid || isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().tutorId == request.auth.uid);
+      allow create: if isVerified() && isValidId(refundId) &&
+        isValidRefundRequest(incoming(), refundId) &&
+        incoming().tutorId == request.auth.uid &&
+        incoming().status == 'refund_requested' &&
+        !('reviewedBy' in incoming()) &&
+        !('calculatedRefundAmount' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(refundId) &&
+        isValidRefundRequest(incoming(), refundId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Confidential Complaints
+    match /complaints/{complaintId} {
+      allow get: if isSignedIn() && isValidId(complaintId) && (
+        existing().reporterId == request.auth.uid || isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().reporterId == request.auth.uid);
+      allow create: if isVerified() && isValidId(complaintId) &&
+        isValidComplaint(incoming(), complaintId) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'submitted' &&
+        !('adminInternalNotes' in incoming()) &&
+        !('resolutionSummary' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(complaintId) &&
+        isValidComplaint(incoming(), complaintId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Restricted Complaint Evidence Metadata
+    match /complaintEvidence/{evidenceId} {
+      allow get: if isSignedIn() && isValidId(evidenceId) && (
+        existing().uploaderId == request.auth.uid || isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().uploaderId == request.auth.uid);
+      allow create: if isVerified() && isValidId(evidenceId) &&
+        isValidEvidence(incoming(), evidenceId) &&
+        incoming().uploaderId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Emergency Reports
+    match /emergencyReports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (
+        existing().reporterId == request.auth.uid || isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().reporterId == request.auth.uid);
+      allow create: if isVerified() && isValidId(reportId) &&
+        isValidEmergencyReport(incoming(), reportId) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(reportId) &&
+        isValidEmergencyReport(incoming(), reportId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Contact Approvals (Phone privacy gate)
+    match /contactApprovals/{approvalId} {
+      allow get: if isSignedIn() && isValidId(approvalId) && (
+        existing().guardianId == request.auth.uid ||
+        existing().tutorId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && (
+        existing().guardianId == request.auth.uid || existing().tutorId == request.auth.uid
+      ));
+      allow create: if isVerified() && isValidId(approvalId) &&
+        isValidContactApproval(incoming(), approvalId) &&
+        (incoming().guardianId == request.auth.uid || incoming().tutorId == request.auth.uid) &&
+        incoming().status == 'awaiting_consent' &&
+        !('approvedBy' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(approvalId) && isValidContactApproval(incoming(), approvalId) && (
+        isAdmin() || (
+          existing().status in ['awaiting_consent', 'pending_admin'] &&
+          incoming().status in ['awaiting_consent', 'pending_admin'] &&
+          (incoming().status != 'pending_admin' || (incoming().guardianConsented == true && incoming().tutorConsented == true)) &&
+          incoming().guardianId == existing().guardianId &&
+          incoming().tutorId == existing().tutorId &&
+          !('approvedBy' in incoming()) &&
+          incoming().updatedAt == request.time &&
+          (
+            (existing().guardianId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['guardianConsented', 'status', 'updatedAt'])) ||
+            (existing().tutorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['tutorConsented', 'status', 'updatedAt']))
+          )
+        )
+      );
+      allow delete: if false;
+    }
+
+    // Versioned Policy Documents (Public read for published policies; Admin write)
+    match /policyDocuments/{policyKey} {
+      allow get: if existing().published == true || isAdmin();
+      allow list: if existing().published == true || isAdmin();
+      allow create, update: if isAdmin() && isValidPolicyDocument(incoming(), policyKey) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Immutable Policy Acceptances (Append-only!)
+    match /policyAcceptances/{acceptanceId} {
+      allow get: if isSignedIn() && isValidId(acceptanceId) && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(acceptanceId) &&
+        isValidPolicyAcceptance(incoming(), acceptanceId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().acceptedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Account Restrictions (Admin write only)
+    match /accountRestrictions/{restrictionId} {
+      allow get: if isSignedIn() && isValidId(restrictionId) && (
+        existing().targetUserId == request.auth.uid || isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().targetUserId == request.auth.uid);
+      allow create, update: if isAdmin() && isValidId(restrictionId) &&
+        isValidRestriction(incoming(), restrictionId);
+      allow delete: if false;
+    }
+
+    // Immutable Admin Audit Logs (Admin read + append-only create)
+    match /adminAuditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) &&
+        isValidAuditLog(incoming(), logId) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming(), notificationId);
+      allow update: if isVerified() && isValidId(notificationId) &&
+        isValidNotification(incoming(), notificationId) &&
+        existing().userId == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if false;
+    }
+
+    // Configurable System Settings
+    match /systemSettings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(settingId) &&
+        isValidSystemSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

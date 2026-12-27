@@ -1,0 +1,913 @@
+import React, { useState } from 'react';
+import {
+  Ban,
+  BookOpenCheck,
+  CheckCircle2,
+  ClipboardList,
+  CreditCard,
+  FileClock,
+  History,
+  PhoneOff,
+  RefreshCcw,
+  Save,
+  ShieldAlert,
+  ShieldCheck,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { isFirebaseConfigured } from '../lib/firebase';
+import {
+  applyAccountRestriction,
+  invokeDecideContactApproval,
+  invokeProcessRefundDecision,
+  invokeVerifyOfflinePayment,
+  saveSystemSettings,
+  updateComplaintByAdmin,
+  updateEmergencyByAdmin,
+} from '../lib/firestoreService';
+import type { ComplaintStatus } from '../types/tuition';
+import type {
+  AccountRestrictionDoc,
+  AdminAuditLogDoc,
+  ComplaintDoc,
+  ContactApprovalDoc,
+  EmergencyReportDoc,
+  Language,
+  PaymentDoc,
+  PolicyAcceptanceDoc,
+  PolicyKey,
+  RefundCalculationBase,
+  RefundRequestDoc,
+  SystemSettingsDoc,
+} from '../types/tuition';
+import { PolicyViewer } from './PolicyViewer';
+import { StatusBadge } from './StatusBadge';
+
+export type AdminSubTab =
+  | 'tutor_safety'
+  | 'guardian_safety'
+  | 'tutor_code_of_conduct'
+  | 'payment_policy'
+  | 'refund_management'
+  | 'complaint_management'
+  | 'emergency_reports'
+  | 'suspended_accounts'
+  | 'contact_approvals'
+  | 'policy_acceptances'
+  | 'financial_audit_logs'
+  | 'policy_versions';
+
+interface AdminSafetyPanelProps {
+  lang: Language;
+  adminId?: string;
+  settings: SystemSettingsDoc;
+  onSettingsChange: (next: SystemSettingsDoc) => void;
+  payments: PaymentDoc[];
+  refunds: RefundRequestDoc[];
+  complaints: ComplaintDoc[];
+  emergencies: EmergencyReportDoc[];
+  restrictions: AccountRestrictionDoc[];
+  contactApprovals: ContactApprovalDoc[];
+  acceptances: PolicyAcceptanceDoc[];
+  auditLogs: AdminAuditLogDoc[];
+  onRefresh?: () => void;
+}
+
+export function AdminSafetyPanel({
+  lang,
+  adminId,
+  settings,
+  onSettingsChange,
+  payments,
+  refunds,
+  complaints,
+  emergencies,
+  restrictions,
+  contactApprovals,
+  acceptances,
+  auditLogs,
+  onRefresh,
+}: AdminSafetyPanelProps) {
+  const [subTab, setSubTab] = useState<AdminSubTab>('payment_policy');
+  const [draftSettings, setDraftSettings] = useState<SystemSettingsDoc>(settings);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [refundAmounts, setRefundAmounts] = useState<Record<string, string>>({});
+  const [refundNotes, setRefundNotes] = useState<Record<string, string>>({});
+  const [complaintNotes, setComplaintNotes] = useState<Record<string, string>>({});
+  const [restrictUserId, setRestrictUserId] = useState('');
+  const [restrictAction, setRestrictAction] = useState<'warning' | 'temporary_suspension' | 'restricted' | 'permanent_ban' | 'protective_hold' | 'restored'>('warning');
+  const [restrictReason, setRestrictReason] = useState('');
+
+  const menuItems: Array<{ id: AdminSubTab; bn: string; en: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: 'tutor_safety', bn: '১. Tutor Safety Policy', en: '1. Tutor Safety Policy', icon: ShieldCheck },
+    { id: 'guardian_safety', bn: '২. Guardian Safety Policy', en: '2. Guardian Safety Policy', icon: ShieldCheck },
+    { id: 'tutor_code_of_conduct', bn: '৩. Tutor Code of Conduct', en: '3. Tutor Code of Conduct', icon: BookOpenCheck },
+    { id: 'payment_policy', bn: '৪. Payment Policy & Settings', en: '4. Payment Policy & Settings', icon: CreditCard },
+    { id: 'refund_management', bn: '৫. Refund Management', en: '5. Refund Management', icon: RefreshCcw },
+    { id: 'complaint_management', bn: '৬. Complaint Management', en: '6. Complaint Management', icon: ClipboardList },
+    { id: 'emergency_reports', bn: '৭. Emergency Reports', en: '7. Emergency Reports', icon: ShieldAlert },
+    { id: 'suspended_accounts', bn: '৮. Suspended Accounts', en: '8. Suspended Accounts', icon: Ban },
+    { id: 'contact_approvals', bn: '৯. Contact Approval Mgmt', en: '9. Contact Approval Mgmt', icon: PhoneOff },
+    { id: 'policy_acceptances', bn: '১০. Policy Acceptance Records', en: '10. Policy Acceptance Records', icon: CheckCircle2 },
+    { id: 'financial_audit_logs', bn: '১১. Financial Audit Logs', en: '11. Financial Audit Logs', icon: History },
+    { id: 'policy_versions', bn: '১২. Policy Version Mgmt', en: '12. Policy Version Mgmt', icon: FileClock },
+  ];
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    if (!adminId || !isFirebaseConfigured) {
+      setFeedback({
+        type: 'err',
+        text:
+          lang === 'bn'
+            ? 'Firestore-এ Admin Settings সংরক্ষণ করতে Firebase সংযোগ ও Admin লগইন প্রয়োজন।'
+            : 'Firebase connection and authorized Admin sign-in are required to persist settings.',
+      });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await saveSystemSettings(adminId, draftSettings);
+      onSettingsChange(draftSettings);
+      setFeedback({
+        type: 'ok',
+        text:
+          lang === 'bn'
+            ? 'সিস্টেম সেটিংস ও অডিট লগ সফলভাবে সংরক্ষিত হয়েছে।'
+            : 'System settings saved and logged to adminAuditLogs.',
+      });
+      onRefresh?.();
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Save failed.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePaymentAction = async (paymentId: string, decision: 'verified_paid' | 'rejected') => {
+    setFeedback(null);
+    try {
+      await invokeVerifyOfflinePayment(paymentId, decision);
+      setFeedback({ type: 'ok', text: `Payment ${paymentId} updated to ${decision}.` });
+      onRefresh?.();
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Action failed.' });
+    }
+  };
+
+  const handleRefundAction = async (
+    refundId: string,
+    decision: 'approved' | 'rejected' | 'refunded_to_wallet'
+  ) => {
+    setFeedback(null);
+    const amount = Number(refundAmounts[refundId] || 0);
+    const note = refundNotes[refundId] || '';
+    try {
+      await invokeProcessRefundDecision(refundId, decision, amount, note);
+      setFeedback({ type: 'ok', text: `Refund ${refundId} updated to ${decision}.` });
+      onRefresh?.();
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Refund action failed.' });
+    }
+  };
+
+  const handleContactAction = async (approvalId: string, decision: 'approved' | 'revoked' | 'rejected') => {
+    setFeedback(null);
+    try {
+      await invokeDecideContactApproval(approvalId, decision);
+      setFeedback({ type: 'ok', text: `Contact approval ${approvalId} updated to ${decision}.` });
+      onRefresh?.();
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Contact action failed.' });
+    }
+  };
+
+  const pendingRefundCount = refunds.filter((r) => r.status === 'refund_requested' || r.status === 'under_review').length;
+  const approvedRefundCount = refunds.filter((r) => r.status === 'approved' || r.status === 'refunded_to_wallet').length;
+  const totalRefundAmount = refunds
+    .filter((r) => r.status === 'refunded_to_wallet')
+    .reduce((sum, r) => sum + Number(r.calculatedRefundAmount || 0), 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-[#0B1633]">
+            {lang === 'bn' ? 'Safety & Policy Management' : 'Safety & Policy Management'}
+          </h2>
+          <p className="text-sm text-slate-600 mt-1">
+            {lang === 'bn'
+              ? 'সকল সংবেদনশীল Admin কার্যক্রমের জন্য Role-based Access Control এবং অপরিবর্তনীয় Audit Log বাধ্যতামূলক।'
+              : 'All sensitive Admin actions enforce Role-based Access Control and immutable audit logging.'}
+          </p>
+        </div>
+        <span className="text-xs font-mono tabular-nums text-slate-500">
+          Policy v{settings.activePolicyVersion}
+        </span>
+      </div>
+
+      {/* 12-item Admin Submenu */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <aside className="lg:col-span-4 xl:col-span-3 bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 bg-[#0B1633] text-white text-xs font-semibold flex items-center gap-2">
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            {lang === 'bn' ? 'অ্যাডমিন কন্ট্রোল মেনু (১২টি সেকশন)' : 'Admin Controls (12 Sections)'}
+          </div>
+          <nav className="divide-y divide-slate-100">
+            {menuItems.map((item) => {
+              const Icon = item.icon;
+              const active = subTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setSubTab(item.id);
+                    setFeedback(null);
+                  }}
+                  className={`w-full text-left px-4 py-3 text-xs font-semibold flex items-center gap-2.5 transition-colors ${
+                    active ? 'bg-blue-50 text-[#1D4ED8]' : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{lang === 'bn' ? item.bn : item.en}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* Active Admin View */}
+        <div className="lg:col-span-8 xl:col-span-9 space-y-6">
+          {feedback && (
+            <div
+              className={`px-4 py-3 rounded-lg border text-sm font-medium ${
+                feedback.type === 'ok'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}
+            >
+              {feedback.text}
+            </div>
+          )}
+
+          {(subTab === 'tutor_safety' ||
+            subTab === 'guardian_safety' ||
+            subTab === 'tutor_code_of_conduct') && (
+            <PolicyViewer
+              lang={lang}
+              selectedKey={subTab as PolicyKey}
+              onSelectKey={(k) => {
+                if (k === 'tutor_safety' || k === 'guardian_safety' || k === 'tutor_code_of_conduct') {
+                  setSubTab(k);
+                }
+              }}
+            />
+          )}
+
+          {subTab === 'payment_policy' && (
+            <div className="space-y-6">
+              <form
+                onSubmit={handleSaveSettings}
+                className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
+              >
+                <h3 className="text-lg font-bold text-[#0B1633]">
+                  {lang === 'bn'
+                    ? 'Configurable কমিশন, রিফান্ড ও গেটওয়ে সেটিংস'
+                    : 'Configurable Commission, Refund & Gateway Settings'}
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Tutor Media Fee (%)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={draftSettings.tutorMediaFeePercent}
+                      onChange={(e) =>
+                        setDraftSettings({ ...draftSettings, tutorMediaFeePercent: Number(e.target.value) })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Guardian Service Fee (%)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={draftSettings.guardianServiceFeePercent}
+                      onChange={(e) =>
+                        setDraftSettings({ ...draftSettings, guardianServiceFeePercent: Number(e.target.value) })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {lang === 'bn' ? 'Case 2: Partial Payment Charge (%)' : 'Case 2: Partial Payment Charge (%)'}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={draftSettings.partialPaymentChargePercent}
+                      onChange={(e) =>
+                        setDraftSettings({ ...draftSettings, partialPaymentChargePercent: Number(e.target.value) })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {lang === 'bn' ? 'Case 3: Full Payment Charge (%)' : 'Case 3: Full Payment Charge (%)'}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={draftSettings.fullPaymentChargePercent}
+                      onChange={(e) =>
+                        setDraftSettings({ ...draftSettings, fullPaymentChargePercent: Number(e.target.value) })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {lang === 'bn' ? 'Refund Calculation Base' : 'Refund Calculation Base'}
+                    </label>
+                    <select
+                      value={draftSettings.refundCalculationBase}
+                      onChange={(e) =>
+                        setDraftSettings({
+                          ...draftSettings,
+                          refundCalculationBase: e.target.value as RefundCalculationBase,
+                        })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    >
+                      <option value="unconfirmed_pending_admin">Unconfirmed (Pending Admin Decision)</option>
+                      <option value="tutor_media_fee_paid">Tutor Media Fee Paid</option>
+                      <option value="monthly_tuition_salary">Monthly Tuition Salary</option>
+                      <option value="received_salary_amount">Received Salary Amount</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {lang === 'bn' ? 'Case 1 Deadline (Days)' : 'Case 1 Deadline (Days)'}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={draftSettings.noPaymentDeadlineDays}
+                      onChange={(e) =>
+                        setDraftSettings({ ...draftSettings, noPaymentDeadlineDays: Number(e.target.value) })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Payment Gateway Status
+                    </label>
+                    <select
+                      value={draftSettings.paymentGatewayStatus}
+                      onChange={(e) =>
+                        setDraftSettings({
+                          ...draftSettings,
+                          paymentGatewayStatus: e.target.value as SystemSettingsDoc['paymentGatewayStatus'],
+                        })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    >
+                      <option value="integration_pending">Integration Pending (No Credentials)</option>
+                      <option value="sandbox">Sandbox</option>
+                      <option value="live">Live</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Evidence Retention (Days)
+                    </label>
+                    <input
+                      type="number"
+                      min={30}
+                      max={3650}
+                      value={draftSettings.evidenceRetentionDays}
+                      onChange={(e) =>
+                        setDraftSettings({ ...draftSettings, evidenceRetentionDays: Number(e.target.value) })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draftSettings.guardianFeeIsAdditive}
+                    onChange={(e) =>
+                      setDraftSettings({ ...draftSettings, guardianFeeIsAdditive: e.target.checked })
+                    }
+                    className="h-4 w-4 rounded border-slate-300 text-[#1D4ED8]"
+                  />
+                  <span>
+                    {lang === 'bn'
+                      ? 'Guardian-এর ১০% সার্ভিস ফি প্রথম মাসের বেতনের অতিরিক্ত হিসেবে গণ্য হবে'
+                      : 'Treat Guardian 10% service fee as additive to 1st month salary'}
+                  </span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1D4ED8] text-white text-sm font-semibold rounded-lg hover:bg-[#1E40AF] disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" />
+                  {saving ? 'Saving...' : lang === 'bn' ? 'সেটিংস সংরক্ষণ করুন' : 'Save System Settings'}
+                </button>
+              </form>
+
+              {/* Offline Payment Verification Queue */}
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-200">
+                  <h4 className="text-sm font-bold text-[#0B1633]">
+                    {lang === 'bn' ? 'অফলাইন পেমেন্ট যাচাই তালিকা' : 'Offline Payment Verification Queue'}
+                  </h4>
+                </div>
+                {payments.length === 0 ? (
+                  <div className="px-6 py-8 text-center text-sm text-slate-500">
+                    {lang === 'bn' ? 'কোনো পেমেন্ট রেকর্ড নেই।' : 'No payment records yet.'}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
+                        <tr>
+                          <th className="px-4 py-3">TrxID</th>
+                          <th className="px-4 py-3 text-right">Amount</th>
+                          <th className="px-4 py-3">Status</th>
+                          <th className="px-4 py-3 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {payments.map((p) => (
+                          <tr key={p.paymentId}>
+                            <td className="px-4 py-3 font-mono text-xs">{p.transactionId}</td>
+                            <td className="px-4 py-3 text-right font-mono tabular-nums">
+                              {p.amount.toLocaleString()} BDT
+                            </td>
+                            <td className="px-4 py-3">
+                              <StatusBadge status={p.status} lang={lang} />
+                            </td>
+                            <td className="px-4 py-3 text-right space-x-2">
+                              {p.status === 'pending_verification' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handlePaymentAction(p.paymentId, 'verified_paid')}
+                                    className="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-700 rounded hover:bg-emerald-800"
+                                  >
+                                    Verify Paid
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handlePaymentAction(p.paymentId, 'rejected')}
+                                    className="px-2.5 py-1 text-xs font-semibold text-rose-700 border border-rose-300 rounded hover:bg-rose-50"
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {subTab === 'refund_management' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="bg-white border border-slate-200 rounded-xl p-5">
+                  <p className="text-xs text-slate-500">Pending Refund</p>
+                  <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1">
+                    {pendingRefundCount}
+                  </p>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-xl p-5">
+                  <p className="text-xs text-slate-500">Approved / Refunded</p>
+                  <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1">
+                    {approvedRefundCount}
+                  </p>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-xl p-5">
+                  <p className="text-xs text-slate-500">Total Refund Amount</p>
+                  <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1">
+                    {totalRefundAmount.toLocaleString()} BDT
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-200">
+                  <h4 className="text-sm font-bold text-[#0B1633]">
+                    {lang === 'bn' ? 'রিফান্ড অনুমোদন ও ওয়ালেট সমন্বয়' : 'Refund Requests Queue'}
+                  </h4>
+                </div>
+                {refunds.length === 0 ? (
+                  <div className="px-6 py-8 text-center text-sm text-slate-500">
+                    {lang === 'bn' ? 'কোনো রিফান্ড অনুরোধ জমা নেই।' : 'No refund requests in queue.'}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {refunds.map((r) => (
+                      <div key={r.refundId} className="p-5 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-xs text-slate-700">
+                            {r.refundId} · {r.tuitionId} · {r.caseType}
+                          </span>
+                          <StatusBadge status={r.status} lang={lang} />
+                        </div>
+                        <p className="text-sm text-slate-700">{r.reason}</p>
+                        {r.status !== 'refunded_to_wallet' && r.status !== 'rejected' && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="number"
+                              placeholder="Approved BDT"
+                              value={refundAmounts[r.refundId] || ''}
+                              onChange={(e) =>
+                                setRefundAmounts({ ...refundAmounts, [r.refundId]: e.target.value })
+                              }
+                              className="w-36 px-2.5 py-1.5 text-xs border border-slate-300 rounded font-mono"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Decision note"
+                              value={refundNotes[r.refundId] || ''}
+                              onChange={(e) =>
+                                setRefundNotes({ ...refundNotes, [r.refundId]: e.target.value })
+                              }
+                              className="flex-1 min-w-[160px] px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRefundAction(r.refundId, 'refunded_to_wallet')}
+                              className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded hover:bg-emerald-800"
+                            >
+                              Credit Wallet
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRefundAction(r.refundId, 'rejected')}
+                              className="px-3 py-1.5 text-xs font-semibold text-rose-700 border border-rose-300 rounded hover:bg-rose-50"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {subTab === 'complaint_management' && (
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200">
+                <h4 className="text-sm font-bold text-[#0B1633]">Complaint Management</h4>
+              </div>
+              {complaints.length === 0 ? (
+                <div className="px-6 py-8 text-center text-sm text-slate-500">
+                  {lang === 'bn' ? 'কোনো অভিযোগ নেই।' : 'No complaints in queue.'}
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {complaints.map((c) => (
+                    <div key={c.complaintId} className="p-5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono text-xs text-slate-700">
+                          {c.complaintId} · {c.category} · against {c.againstUserId}
+                        </span>
+                        <StatusBadge status={c.status} lang={lang} />
+                      </div>
+                      <p className="text-sm text-slate-700">{c.description}</p>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          placeholder="Internal note (Admin only)"
+                          value={complaintNotes[c.complaintId] ?? c.adminInternalNotes ?? ''}
+                          onChange={(e) =>
+                            setComplaintNotes({ ...complaintNotes, [c.complaintId]: e.target.value })
+                          }
+                          className="flex-1 min-w-[180px] px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                        />
+                        {(['under_review', 'investigation', 'resolved', 'rejected'] as ComplaintStatus[]).map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={async () => {
+                              if (!adminId) return;
+                              try {
+                                await updateComplaintByAdmin({
+                                  adminId,
+                                  complaintId: c.complaintId,
+                                  status: st,
+                                  adminInternalNotes: complaintNotes[c.complaintId] ?? c.adminInternalNotes ?? '',
+                                });
+                                setFeedback({ type: 'ok', text: `Complaint ${c.complaintId} updated to ${st}.` });
+                                onRefresh?.();
+                              } catch (err) {
+                                setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Update failed.' });
+                              }
+                            }}
+                            className="px-2.5 py-1 text-xs font-semibold border border-slate-300 rounded hover:bg-slate-50"
+                          >
+                            {st.replace(/_/g, ' ')}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {subTab === 'emergency_reports' && (
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200">
+                <h4 className="text-sm font-bold text-[#0B1633]">Emergency Reports</h4>
+              </div>
+              {emergencies.length === 0 ? (
+                <div className="px-6 py-8 text-center text-sm text-slate-500">
+                  {lang === 'bn' ? 'কোনো জরুরি রিপোর্ট নেই।' : 'No emergency reports.'}
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {emergencies.map((em) => (
+                    <div key={em.reportId} className="p-5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono text-xs text-rose-700 font-semibold">
+                          {em.reportId} · {em.reporterRole}
+                        </span>
+                        <StatusBadge status={em.status} lang={lang} />
+                      </div>
+                      <p className="text-sm text-slate-700">{em.description}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {(['acknowledged', 'safety_hold_applied', 'resolved'] as const).map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={async () => {
+                              if (!adminId) return;
+                              try {
+                                await updateEmergencyByAdmin({ adminId, reportId: em.reportId, status: st });
+                                setFeedback({ type: 'ok', text: `Emergency ${em.reportId} marked ${st}.` });
+                                onRefresh?.();
+                              } catch (err) {
+                                setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Update failed.' });
+                              }
+                            }}
+                            className="px-2.5 py-1 text-xs font-semibold border border-rose-200 text-rose-800 rounded hover:bg-rose-50"
+                          >
+                            {st.replace(/_/g, ' ')}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {subTab === 'suspended_accounts' && (
+            <div className="space-y-6">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!adminId) return;
+                  try {
+                    await applyAccountRestriction({
+                      adminId,
+                      targetUserId: restrictUserId.trim(),
+                      actionType: restrictAction,
+                      reason: restrictReason.trim(),
+                    });
+                    setRestrictUserId('');
+                    setRestrictReason('');
+                    setFeedback({ type: 'ok', text: `Account action ${restrictAction} applied and audited.` });
+                    onRefresh?.();
+                  } catch (err) {
+                    setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Action failed.' });
+                  }
+                }}
+                className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+              >
+                <h4 className="text-sm font-bold text-[#0B1633]">Apply Account Warning / Suspension / Restore</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    pattern="[a-zA-Z0-9_\-]+"
+                    value={restrictUserId}
+                    onChange={(e) => setRestrictUserId(e.target.value)}
+                    placeholder="Target User UID"
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
+                  />
+                  <select
+                    value={restrictAction}
+                    onChange={(e) => setRestrictAction(e.target.value as typeof restrictAction)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  >
+                    <option value="warning">Warning</option>
+                    <option value="protective_hold">Temporary Protective Hold</option>
+                    <option value="temporary_suspension">Temporary Suspension</option>
+                    <option value="restricted">Account Restricted</option>
+                    <option value="permanent_ban">Permanent Ban</option>
+                    <option value="restored">Restore Account</option>
+                  </select>
+                </div>
+                <textarea
+                  required
+                  minLength={5}
+                  rows={2}
+                  value={restrictReason}
+                  onChange={(e) => setRestrictReason(e.target.value)}
+                  placeholder="Document evidence review summary and rationale..."
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-[#0B1633] text-white text-xs font-semibold rounded-lg hover:bg-[#122147]"
+                >
+                  Apply &amp; Audit Log
+                </button>
+              </form>
+
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-200">
+                  <h4 className="text-sm font-bold text-[#0B1633]">Suspended &amp; Restricted Accounts</h4>
+                </div>
+                {restrictions.length === 0 ? (
+                  <div className="px-6 py-8 text-center text-sm text-slate-500">
+                    {lang === 'bn'
+                      ? 'বর্তমানে কোনো Suspended বা Restricted অ্যাকাউন্ট নেই।'
+                      : 'No suspended or restricted accounts recorded.'}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {restrictions.map((r) => (
+                      <div key={r.restrictionId} className="p-5 text-sm">
+                        <p className="font-mono text-xs font-semibold text-[#0B1633]">
+                          {r.targetUserId} · {r.actionType}
+                        </p>
+                        <p className="text-slate-600 mt-1">{r.reason}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {subTab === 'contact_approvals' && (
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200">
+                <h4 className="text-sm font-bold text-[#0B1633]">Contact Approval Management</h4>
+              </div>
+              {contactApprovals.length === 0 ? (
+                <div className="px-6 py-8 text-center text-sm text-slate-500">
+                  {lang === 'bn' ? 'কোনো নম্বর শেয়ার অনুমোদন অনুরোধ নেই।' : 'No contact approval requests.'}
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {contactApprovals.map((a) => (
+                    <div key={a.approvalId} className="p-5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="text-xs font-mono text-slate-700">
+                        {a.approvalId} · {a.tuitionId}
+                      </div>
+                      <StatusBadge status={a.status} lang={lang} />
+                      <div className="flex gap-2">
+                        {a.status === 'pending_admin' && (
+                          <button
+                            type="button"
+                            onClick={() => handleContactAction(a.approvalId, 'approved')}
+                            className="px-3 py-1 text-xs font-semibold text-white bg-emerald-700 rounded hover:bg-emerald-800"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {a.status === 'approved' && (
+                          <button
+                            type="button"
+                            onClick={() => handleContactAction(a.approvalId, 'revoked')}
+                            className="px-3 py-1 text-xs font-semibold text-rose-700 border border-rose-300 rounded hover:bg-rose-50"
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {subTab === 'policy_acceptances' && (
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200">
+                <h4 className="text-sm font-bold text-[#0B1633]">Policy Acceptance Records (Immutable)</h4>
+              </div>
+              {acceptances.length === 0 ? (
+                <div className="px-6 py-8 text-center text-sm text-slate-500">
+                  {lang === 'bn' ? 'কোনো সম্মতি রেকর্ড এখনো নেই।' : 'No policy acceptance records yet.'}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
+                      <tr>
+                        <th className="px-4 py-3">User ID</th>
+                        <th className="px-4 py-3">Policy</th>
+                        <th className="px-4 py-3">Version</th>
+                        <th className="px-4 py-3">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {acceptances.map((a) => (
+                        <tr key={a.acceptanceId}>
+                          <td className="px-4 py-3 font-mono text-xs">{a.userId}</td>
+                          <td className="px-4 py-3 text-xs">{a.acceptedPolicyName}</td>
+                          <td className="px-4 py-3 font-mono text-xs">v{a.policyVersion}</td>
+                          <td className="px-4 py-3 font-mono text-xs">{a.acceptanceDate}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {subTab === 'financial_audit_logs' && (
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200">
+                <h4 className="text-sm font-bold text-[#0B1633]">Financial & Admin Audit Logs (Immutable)</h4>
+              </div>
+              {auditLogs.length === 0 ? (
+                <div className="px-6 py-8 text-center text-sm text-slate-500">
+                  {lang === 'bn' ? 'কোনো অডিট লগ নেই।' : 'No audit logs recorded yet.'}
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {auditLogs.map((l) => (
+                    <div key={l.logId} className="p-4 text-xs">
+                      <p className="font-mono font-semibold text-[#0B1633]">
+                        {l.action} · {l.entityType}/{l.entityId}
+                      </p>
+                      <p className="text-slate-600 mt-1">{l.summary}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {subTab === 'policy_versions' && (
+            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+              <h4 className="text-lg font-bold text-[#0B1633]">Policy Version Management</h4>
+              <p className="text-sm text-slate-600">
+                {lang === 'bn'
+                  ? 'নীতিমালায় গুরুত্বপূর্ণ পরিবর্তন এলে নতুন Version Publish করা হলে Guardian এবং Tutor-দের পুনরায় সম্মতি নিতে হবে। পুরোনো Acceptance Record কখনো মুছে ফেলা হবে না।'
+                  : 'Publishing a new policy version requiring re-acceptance prompts Guardians and Tutors to re-accept while keeping all prior acceptance records permanently archived.'}
+              </p>
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-semibold text-[#0B1633]">Current Active Version:</span>
+                <span className="font-mono text-sm px-2.5 py-1 bg-blue-50 text-[#1D4ED8] rounded-md border border-blue-200">
+                  v{settings.activePolicyVersion}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

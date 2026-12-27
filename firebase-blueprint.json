@@ -1,0 +1,472 @@
+{
+  "entities": {
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Trusted server-managed admin allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["admin", "super_admin", "support_staff"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "active", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Public-safe account summary. Phone numbers and private PII are isolated in users/{uid}/private/contact.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["guardian", "tutor", "admin"] },
+        "accountStatus": { "type": "string", "enum": ["active", "warning", "restricted", "suspended", "banned"] },
+        "verificationStatus": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "preferredLanguage": { "type": "string", "enum": ["bn", "en"] },
+        "codeOfConductAcceptedVersion": { "type": "string", "maxLength": 32 },
+        "policyVersionAccepted": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "accountStatus", "verificationStatus", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Isolated PII document containing phone number, email, and address. Protected from unauthorized reads.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 180 },
+        "phoneNumber": { "type": "string", "maxLength": 32, "pattern": "^[+0-9\\-\\s]{7,20}$" },
+        "address": { "type": "string", "maxLength": 300 },
+        "emergencyContactName": { "type": "string", "maxLength": 120 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "phoneNumber", "updatedAt"]
+    },
+    "TutorProfile": {
+      "title": "TutorProfile",
+      "description": "Tutor academic profile without exposed phone number.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "gender": { "type": "string", "enum": ["female", "male", "other", "prefer_not_to_say"] },
+        "university": { "type": "string", "maxLength": 160 },
+        "department": { "type": "string", "maxLength": 120 },
+        "subjects": { "type": "array" },
+        "preferredAreas": { "type": "array" },
+        "verificationStatus": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "safetyOptInCompanionNote": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "gender", "university", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "GuardianProfile": {
+      "title": "GuardianProfile",
+      "description": "Guardian profile without exposed phone number.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "area": { "type": "string", "maxLength": 120 },
+        "city": { "type": "string", "maxLength": 80 },
+        "blockedTutorIds": { "type": "array" },
+        "verificationStatus": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "area", "city", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "TuitionPost": {
+      "title": "TuitionPost",
+      "description": "Guardian tuition request post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guardianId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 4, "maxLength": 140 },
+        "studentClass": { "type": "string", "maxLength": 60 },
+        "subjects": { "type": "array" },
+        "area": { "type": "string", "maxLength": 120 },
+        "monthlySalary": { "type": "number" },
+        "weeklyClassCount": { "type": "number" },
+        "dailyClassDurationMinutes": { "type": "number" },
+        "salaryPaymentDay": { "type": "number" },
+        "preferredTutorGender": { "type": "string", "enum": ["any", "female", "male"] },
+        "status": { "type": "string", "enum": ["open", "assigned", "closed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "guardianId", "title", "studentClass", "area", "monthlySalary", "weeklyClassCount", "dailyClassDurationMinutes", "status", "createdAt", "updatedAt"]
+    },
+    "TuitionApplication": {
+      "title": "TuitionApplication",
+      "description": "Tutor application to a tuition post.",
+      "type": "object",
+      "properties": {
+        "applicationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "postId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guardianId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tutorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "coverNote": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "shortlisted", "accepted", "rejected", "withdrawn"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["applicationId", "postId", "guardianId", "tutorId", "status", "createdAt", "updatedAt"]
+    },
+    "ActiveTuition": {
+      "title": "ActiveTuition",
+      "description": "Confirmed tuition engagement tracking salary terms, schedule, and safety status.",
+      "type": "object",
+      "properties": {
+        "tuitionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "postId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guardianId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tutorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "monthlyTuitionSalary": { "type": "number" },
+        "salaryPaymentDate": { "type": "string", "maxLength": 40 },
+        "weeklyClassCount": { "type": "number" },
+        "dailyClassDurationMinutes": { "type": "number" },
+        "dueSalary": { "type": "number" },
+        "guardianPaidStatus": { "type": "string", "enum": ["none", "partial", "full"] },
+        "guardianPaidAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "paused_safety", "cancellation_requested", "cancelled", "completed"] },
+        "safetyHoldActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tuitionId", "guardianId", "tutorId", "title", "monthlyTuitionSalary", "salaryPaymentDate", "weeklyClassCount", "dailyClassDurationMinutes", "dueSalary", "guardianPaidStatus", "guardianPaidAmount", "status", "safetyHoldActive", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "In-platform messaging thread keeping phone numbers hidden until Admin approval.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tuitionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guardianId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tutorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contactApproved": { "type": "boolean" },
+        "blocked": { "type": "boolean" },
+        "lastMessageText": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["conversationId", "guardianId", "tutorId", "contactApproved", "blocked", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Chat message inside a conversation subcollection.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "conversationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "flaggedForContactLeak": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "conversationId", "senderId", "recipientId", "body", "flaggedForContactLeak", "createdAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Payment record for Tutor Media Fee (40%), Guardian Service Fee (10%), or Monthly Tuition Salary.",
+      "type": "object",
+      "properties": {
+        "paymentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tuitionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "payerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "payerRole": { "type": "string", "enum": ["guardian", "tutor"] },
+        "counterpartyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "feeType": { "type": "string", "enum": ["tutor_media_fee", "guardian_service_fee", "monthly_salary"] },
+        "method": { "type": "string", "enum": ["direct_offline", "online_gateway"] },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["BDT"] },
+        "transactionId": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "receiptPath": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending_verification", "gateway_pending", "verified_paid", "failed", "rejected"] },
+        "verifiedBy": { "type": "string", "maxLength": 128 },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["paymentId", "tuitionId", "payerId", "payerRole", "feeType", "method", "amount", "currency", "transactionId", "status", "createdAt", "updatedAt"]
+    },
+    "TutorWallet": {
+      "title": "TutorWallet",
+      "description": "Server-controlled tutor wallet balance. Client writes are strictly forbidden.",
+      "type": "object",
+      "properties": {
+        "tutorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "balance": { "type": "number" },
+        "totalRefunded": { "type": "number" },
+        "currency": { "type": "string", "enum": ["BDT"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tutorId", "balance", "totalRefunded", "currency", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable wallet ledger entry written exclusively by Cloud Functions or Admin verification workflow.",
+      "type": "object",
+      "properties": {
+        "txId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tutorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["refund_credit", "fee_adjustment", "payout_debit"] },
+        "amount": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "referenceType": { "type": "string", "enum": ["refund", "payment", "admin_adjustment"] },
+        "referenceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "note": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["txId", "tutorId", "type", "amount", "balanceAfter", "referenceType", "referenceId", "createdBy", "createdAt"]
+    },
+    "RefundRequest": {
+      "title": "RefundRequest",
+      "description": "Tuition cancellation & refund request following configurable Admin rules.",
+      "type": "object",
+      "properties": {
+        "refundId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tuitionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tutorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guardianId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseType": { "type": "string", "enum": ["no_payment", "partial_payment", "full_payment", "voluntary_cancellation", "safety_misconduct"] },
+        "serviceChargePaid": { "type": "number" },
+        "guardianPaymentStatus": { "type": "string", "enum": ["none", "partial", "full"] },
+        "calculatedRefundAmount": { "type": "number" },
+        "appliedChargePercent": { "type": "number" },
+        "calculationBaseUsed": { "type": "string", "maxLength": 80 },
+        "reason": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["refund_requested", "under_review", "approved", "rejected", "refunded_to_wallet"] },
+        "adminDecisionNote": { "type": "string", "maxLength": 1000 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "evidencePath": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["refundId", "tuitionId", "tutorId", "caseType", "serviceChargePaid", "guardianPaymentStatus", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Confidential safety, harassment, threat, fraud, payment dispute, or privacy violation report.",
+      "type": "object",
+      "properties": {
+        "complaintId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterRole": { "type": "string", "enum": ["guardian", "tutor"] },
+        "againstUserId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tuitionId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["safety_issue", "harassment", "threat", "fraud", "payment_dispute", "unprofessional_behaviour", "tuition_cancellation", "privacy_violation", "other"] },
+        "incidentDate": { "type": "string", "maxLength": 20 },
+        "incidentTime": { "type": "string", "maxLength": 20 },
+        "description": { "type": "string", "minLength": 15, "maxLength": 3000 },
+        "transactionId": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["submitted", "under_review", "need_more_information", "investigation", "resolved", "rejected"] },
+        "adminInternalNotes": { "type": "string", "maxLength": 2000 },
+        "resolutionSummary": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["complaintId", "reporterId", "reporterRole", "againstUserId", "category", "incidentDate", "description", "status", "createdAt", "updatedAt"]
+    },
+    "ComplaintEvidence": {
+      "title": "ComplaintEvidence",
+      "description": "Protected metadata pointing to private Storage evidence files. Restricted to reporter & authorized admin.",
+      "type": "object",
+      "properties": {
+        "evidenceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "complaintId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploaderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "evidenceType": { "type": "string", "enum": ["screenshot", "chat_evidence", "payment_receipt", "other_document"] },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 100 },
+        "retentionUntil": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["evidenceId", "complaintId", "uploaderId", "evidenceType", "storagePath", "fileName", "mimeType", "createdAt"]
+    },
+    "EmergencyReport": {
+      "title": "EmergencyReport",
+      "description": "Urgent safety escalation report capable of flagging immediate tuition suspension.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterRole": { "type": "string", "enum": ["guardian", "tutor"] },
+        "tuitionId": { "type": "string", "maxLength": 128 },
+        "locationSummary": { "type": "string", "maxLength": 250 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "requestImmediatePause": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["open", "acknowledged", "safety_hold_applied", "resolved"] },
+        "adminActionNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "reporterId", "reporterRole", "description", "requestImmediatePause", "status", "createdAt", "updatedAt"]
+    },
+    "ContactApproval": {
+      "title": "ContactApproval",
+      "description": "Two-party consent + Admin approval gate for phone number privacy.",
+      "type": "object",
+      "properties": {
+        "approvalId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tuitionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guardianId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tutorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guardianConsented": { "type": "boolean" },
+        "tutorConsented": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["awaiting_consent", "pending_admin", "approved", "revoked", "rejected"] },
+        "approvedBy": { "type": "string", "maxLength": 128 },
+        "revokedReason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["approvalId", "tuitionId", "guardianId", "tutorId", "guardianConsented", "tutorConsented", "status", "createdAt", "updatedAt"]
+    },
+    "PolicyDocument": {
+      "title": "PolicyDocument",
+      "description": "Versioned bilingual policy content controlled by Admin.",
+      "type": "object",
+      "properties": {
+        "policyKey": { "type": "string", "enum": ["terms", "privacy", "tutor_safety", "guardian_safety", "tutor_code_of_conduct", "payment_policy", "refund_policy", "harassment_policy"] },
+        "version": { "type": "string", "maxLength": 32 },
+        "titleBn": { "type": "string", "maxLength": 160 },
+        "titleEn": { "type": "string", "maxLength": 160 },
+        "summaryBn": { "type": "string", "maxLength": 1000 },
+        "summaryEn": { "type": "string", "maxLength": 1000 },
+        "bodyBn": { "type": "string", "maxLength": 20000 },
+        "bodyEn": { "type": "string", "maxLength": 20000 },
+        "requiresReacceptance": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["policyKey", "version", "titleBn", "titleEn", "bodyBn", "bodyEn", "requiresReacceptance", "published", "updatedAt"]
+    },
+    "PolicyAcceptance": {
+      "title": "PolicyAcceptance",
+      "description": "Immutable append-only record of user policy acceptance.",
+      "type": "object",
+      "properties": {
+        "acceptanceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userRole": { "type": "string", "enum": ["guardian", "tutor"] },
+        "policyKey": { "type": "string", "maxLength": 64 },
+        "acceptedPolicyName": { "type": "string", "maxLength": 160 },
+        "policyVersion": { "type": "string", "maxLength": 32 },
+        "acceptanceDate": { "type": "string", "maxLength": 20 },
+        "acceptedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["acceptanceId", "userId", "userRole", "policyKey", "acceptedPolicyName", "policyVersion", "acceptanceDate", "acceptedAt"]
+    },
+    "AccountRestriction": {
+      "title": "AccountRestriction",
+      "description": "Moderation record for warnings, suspensions, restrictions, or permanent bans.",
+      "type": "object",
+      "properties": {
+        "restrictionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUserId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actionType": { "type": "string", "enum": ["warning", "temporary_suspension", "restricted", "permanent_ban", "protective_hold", "restored"] },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "relatedComplaintId": { "type": "string", "maxLength": 128 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "active": { "type": "boolean" },
+        "appliedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["restrictionId", "targetUserId", "actionType", "reason", "active", "appliedBy", "createdAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable append-only audit log for sensitive admin actions.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "maxLength": 120 },
+        "entityType": { "type": "string", "maxLength": 80 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "actorId", "action", "entityType", "entityId", "summary", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification record mirrored to FCM push alerts.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "enum": ["safety", "payment", "refund", "complaint", "contact", "policy", "account"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "userId", "title", "body", "category", "read", "createdAt"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Configurable financial, commission, refund, and gateway integration settings managed by Admin.",
+      "type": "object",
+      "properties": {
+        "tutorMediaFeePercent": { "type": "number" },
+        "guardianServiceFeePercent": { "type": "number" },
+        "guardianFeeIsAdditive": { "type": "boolean" },
+        "guardianFeeRefundTreatment": { "type": "string", "enum": ["configurable_pending", "non_refundable", "refundable_on_no_match", "pro_rata"] },
+        "noPaymentRefundPercent": { "type": "number" },
+        "noPaymentDeadlineDays": { "type": "number" },
+        "partialPaymentChargePercent": { "type": "number" },
+        "fullPaymentChargePercent": { "type": "number" },
+        "refundCalculationBase": { "type": "string", "enum": ["unconfirmed_pending_admin", "monthly_tuition_salary", "tutor_media_fee_paid", "received_salary_amount"] },
+        "refundApprovalRequired": { "type": "boolean" },
+        "walletAdjustmentEnabled": { "type": "boolean" },
+        "refundEligibilityNote": { "type": "string", "maxLength": 600 },
+        "paymentGatewayStatus": { "type": "string", "enum": ["integration_pending", "sandbox", "live"] },
+        "evidenceRetentionDays": { "type": "number" },
+        "activePolicyVersion": { "type": "string", "maxLength": 32 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tutorMediaFeePercent", "guardianServiceFeePercent", "noPaymentRefundPercent", "noPaymentDeadlineDays", "partialPaymentChargePercent", "fullPaymentChargePercent", "refundCalculationBase", "paymentGatewayStatus", "activePolicyVersion", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminRegistry" }, "description": "Trusted admin allowlist" },
+    "/users/{uid}": { "schema": { "$ref": "#/entities/User" }, "description": "Public-safe user summary" },
+    "/users/{uid}/private/contact": { "schema": { "$ref": "#/entities/UserPrivateContact" }, "description": "Isolated PII contact info" },
+    "/tutorProfiles/{uid}": { "schema": { "$ref": "#/entities/TutorProfile" }, "description": "Tutor profiles" },
+    "/guardianProfiles/{uid}": { "schema": { "$ref": "#/entities/GuardianProfile" }, "description": "Guardian profiles" },
+    "/tuitionPosts/{postId}": { "schema": { "$ref": "#/entities/TuitionPost" }, "description": "Tuition job posts" },
+    "/tuitionApplications/{applicationId}": { "schema": { "$ref": "#/entities/TuitionApplication" }, "description": "Tutor applications" },
+    "/activeTuitions/{tuitionId}": { "schema": { "$ref": "#/entities/ActiveTuition" }, "description": "Confirmed active tuitions" },
+    "/conversations/{conversationId}": { "schema": { "$ref": "#/entities/Conversation" }, "description": "Private messaging threads" },
+    "/conversations/{conversationId}/messages/{messageId}": { "schema": { "$ref": "#/entities/Message" }, "description": "Thread messages" },
+    "/messages/{messageId}": { "schema": { "$ref": "#/entities/Message" }, "description": "Top-level message index (restricted)" },
+    "/payments/{paymentId}": { "schema": { "$ref": "#/entities/Payment" }, "description": "Tuition and commission payment records" },
+    "/tutorWallets/{tutorId}": { "schema": { "$ref": "#/entities/TutorWallet" }, "description": "Server-controlled tutor wallet" },
+    "/walletTransactions/{txId}": { "schema": { "$ref": "#/entities/WalletTransaction" }, "description": "Immutable wallet ledger" },
+    "/refundRequests/{refundId}": { "schema": { "$ref": "#/entities/RefundRequest" }, "description": "Cancellation and refund requests" },
+    "/complaints/{complaintId}": { "schema": { "$ref": "#/entities/Complaint" }, "description": "Confidential complaints" },
+    "/complaintEvidence/{evidenceId}": { "schema": { "$ref": "#/entities/ComplaintEvidence" }, "description": "Restricted evidence metadata" },
+    "/emergencyReports/{reportId}": { "schema": { "$ref": "#/entities/EmergencyReport" }, "description": "Emergency safety reports" },
+    "/contactApprovals/{approvalId}": { "schema": { "$ref": "#/entities/ContactApproval" }, "description": "Phone number privacy approval state" },
+    "/policyDocuments/{policyKey}": { "schema": { "$ref": "#/entities/PolicyDocument" }, "description": "Versioned policy documents" },
+    "/policyAcceptances/{acceptanceId}": { "schema": { "$ref": "#/entities/PolicyAcceptance" }, "description": "Immutable policy acceptance audit records" },
+    "/accountRestrictions/{restrictionId}": { "schema": { "$ref": "#/entities/AccountRestriction" }, "description": "Account warnings, suspensions, and bans" },
+    "/adminAuditLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin action audit trail" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User notifications" },
+    "/systemSettings/{settingId}": { "schema": { "$ref": "#/entities/SystemSettings" }, "description": "Configurable platform settings" }
+  }
+}

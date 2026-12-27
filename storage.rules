@@ -1,0 +1,44 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        firestore.exists(/databases/ai-studio-tuitionmedia-366d960f-1db6-4708-a26c-335c621f1851/documents/admins/$(request.auth.uid));
+    }
+
+    function isAllowedEvidenceFile() {
+      return request.resource.size < 10 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('image/(jpeg|png|webp)') ||
+          request.resource.contentType == 'application/pdf'
+        );
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Confidential complaint evidence — strictly uploader and authorized Admin
+    match /evidence/{uploaderId}/{complaintId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == uploaderId || isAdmin());
+      allow create: if isSignedIn() &&
+        request.auth.uid == uploaderId &&
+        isAllowedEvidenceFile();
+      allow update, delete: if false;
+    }
+
+    // Payment receipts — strictly payer and authorized Admin
+    match /receipts/{payerId}/{tuitionId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == payerId || isAdmin());
+      allow create: if isSignedIn() &&
+        request.auth.uid == payerId &&
+        isAllowedEvidenceFile();
+      allow update, delete: if false;
+    }
+  }
+}
