@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import { isFirebaseConfigured } from '../lib/firebase';
 import {
@@ -26,6 +27,7 @@ import {
   saveSystemSettings,
   updateComplaintByAdmin,
   updateEmergencyByAdmin,
+  verifyGuardianByAdmin,
   verifyTutorByAdmin,
 } from '../lib/firestoreService';
 import type { ComplaintStatus } from '../types/tuition';
@@ -35,6 +37,7 @@ import type {
   ComplaintDoc,
   ContactApprovalDoc,
   EmergencyReportDoc,
+  GuardianProfileDoc,
   Language,
   PaymentDoc,
   PolicyAcceptanceDoc,
@@ -61,7 +64,8 @@ export type AdminSubTab =
   | 'policy_acceptances'
   | 'financial_audit_logs'
   | 'policy_versions'
-  | 'tutor_verification';
+  | 'tutor_verification'
+  | 'guardian_verification';
 
 interface AdminSafetyPanelProps {
   lang: Language;
@@ -69,6 +73,7 @@ interface AdminSafetyPanelProps {
   settings: SystemSettingsDoc;
   onSettingsChange: (next: SystemSettingsDoc) => void;
   tutorProfiles: TutorProfileDoc[];
+  guardianProfiles: GuardianProfileDoc[];
   payments: PaymentDoc[];
   refunds: RefundRequestDoc[];
   complaints: ComplaintDoc[];
@@ -86,6 +91,7 @@ export function AdminSafetyPanel({
   settings,
   onSettingsChange,
   tutorProfiles,
+  guardianProfiles,
   payments,
   refunds,
   complaints,
@@ -112,6 +118,10 @@ export function AdminSafetyPanel({
   const [selectedIdUrl, setSelectedIdUrl] = useState<string | null>(null);
   const [loadingTutorDetails, setLoadingTutorDetails] = useState(false);
 
+  const [selectedGuardian, setSelectedGuardian] = useState<GuardianProfileDoc | null>(null);
+  const [selectedGuardianContact, setSelectedGuardianContact] = useState<PrivateContactDoc | null>(null);
+  const [loadingGuardianDetails, setLoadingGuardianDetails] = useState(false);
+
   const handleInspectTutor = async (tutor: TutorProfileDoc) => {
     setSelectedTutor(tutor);
     setSelectedTutorContact(null);
@@ -136,8 +146,23 @@ export function AdminSafetyPanel({
     }
   };
 
+  const handleInspectGuardian = async (guardian: GuardianProfileDoc) => {
+    setSelectedGuardian(guardian);
+    setSelectedGuardianContact(null);
+    setLoadingGuardianDetails(true);
+    try {
+      const contact = await fetchPrivateContact(guardian.uid);
+      setSelectedGuardianContact(contact);
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Failed to load private guardian details.' });
+    } finally {
+      setLoadingGuardianDetails(false);
+    }
+  };
+
   const menuItems: Array<{ id: AdminSubTab; bn: string; en: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'tutor_verification', bn: '০. Tutor Profiles & Verify', en: '0. Tutor Profiles & Verify', icon: UserCheck },
+    { id: 'guardian_verification', bn: '০.১ Guardian Profiles & Verify', en: '0.1 Guardian Profiles & Verify', icon: Users },
     { id: 'tutor_safety', bn: '১. Tutor Safety Policy', en: '1. Tutor Safety Policy', icon: ShieldCheck },
     { id: 'guardian_safety', bn: '২. Guardian Safety Policy', en: '2. Guardian Safety Policy', icon: ShieldCheck },
     { id: 'tutor_code_of_conduct', bn: '৩. Tutor Code of Conduct', en: '3. Tutor Code of Conduct', icon: BookOpenCheck },
@@ -289,6 +314,160 @@ export function AdminSafetyPanel({
               }`}
             >
               {feedback.text}
+            </div>
+          )}
+
+          {subTab === 'guardian_verification' && (
+            <div className="space-y-5">
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                  <h4 className="text-sm font-bold text-[#063B37]">
+                    {lang === 'bn'
+                      ? 'নিবন্ধিত অভিভাবক তালিকা ও ভেরিফিকেশন (শুধু Admin)'
+                      : 'Registered Guardian Profiles & Verification (Admin Only)'}
+                  </h4>
+                  <span className="text-xs font-mono text-slate-500">{guardianProfiles.length} total</span>
+                </div>
+                {guardianProfiles.length === 0 ? (
+                  <div className="px-6 py-10 text-center text-sm text-slate-500">
+                    {lang === 'bn' ? 'কোনো অভিভাবক প্রোফাইল এখনো জমা হয়নি।' : 'No guardian profiles registered yet.'}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {guardianProfiles.map((g) => (
+                      <div key={g.uid} className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-[#063B37] truncate">{g.fullName}</p>
+                          <p className="text-xs text-slate-600">
+                            {g.area} · {g.city}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge status={g.verificationStatus} lang={lang} />
+                          <button
+                            type="button"
+                            onClick={() => handleInspectGuardian(g)}
+                            className="px-3 py-1.5 text-xs font-semibold text-[#01796F] border border-[#B2DFDB] bg-[#E6F4F2] rounded-lg hover:bg-[#CDEAE6]"
+                          >
+                            {lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Inspect Details'}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {selectedGuardian && (
+                <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+                    <div>
+                      <h4 className="text-base font-bold text-[#063B37]">{selectedGuardian.fullName}</h4>
+                      <p className="text-xs font-mono text-slate-500">{selectedGuardian.uid}</p>
+                      <div className="mt-1">
+                        <StatusBadge status={selectedGuardian.verificationStatus} lang={lang} />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!adminId) return;
+                          try {
+                            await verifyGuardianByAdmin({
+                              adminId,
+                              guardianUid: selectedGuardian.uid,
+                              status: 'verified',
+                            });
+                            setSelectedGuardian({ ...selectedGuardian, verificationStatus: 'verified' });
+                            setFeedback({ type: 'ok', text: `Guardian ${selectedGuardian.fullName} verified.` });
+                            onRefresh?.();
+                          } catch (err) {
+                            setFeedback({
+                              type: 'err',
+                              text: err instanceof Error ? err.message : 'Verification failed.',
+                            });
+                          }
+                        }}
+                        className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800"
+                      >
+                        Verify Guardian
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!adminId) return;
+                          try {
+                            await verifyGuardianByAdmin({
+                              adminId,
+                              guardianUid: selectedGuardian.uid,
+                              status: 'rejected',
+                            });
+                            setSelectedGuardian({ ...selectedGuardian, verificationStatus: 'rejected' });
+                            setFeedback({ type: 'ok', text: `Guardian ${selectedGuardian.fullName} rejected.` });
+                            onRefresh?.();
+                          } catch (err) {
+                            setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Action failed.' });
+                          }
+                        }}
+                        className="px-3 py-1.5 text-xs font-semibold text-rose-700 border border-rose-300 rounded-lg hover:bg-rose-50"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div>
+                      <span className="text-slate-500 block">Area</span>
+                      <strong className="text-[#063B37]">{selectedGuardian.area || '—'}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">City</span>
+                      <strong className="text-[#063B37]">{selectedGuardian.city || '—'}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">Blocked Tutors</span>
+                      <strong className="text-[#063B37]">{selectedGuardian.blockedTutorIds?.length ?? 0}</strong>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-200">
+                    <p className="text-xs font-bold text-[#063B37] mb-2">Private Contact Info (Admin Only)</p>
+                    {loadingGuardianDetails ? (
+                      <p className="text-xs text-slate-500">Loading private contact details...</p>
+                    ) : selectedGuardianContact ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                        <div>
+                          <span className="text-slate-500 block">Contact No</span>
+                          <strong className="font-mono text-[#063B37]">{selectedGuardianContact.phoneNumber}</strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">Email</span>
+                          <strong className="text-[#063B37]">{selectedGuardianContact.email}</strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">Address</span>
+                          <strong className="text-[#063B37]">
+                            {selectedGuardianContact.currentLocation || selectedGuardianContact.address || '—'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">Emergency Contact</span>
+                          <strong className="text-[#063B37]">
+                            {selectedGuardianContact.emergencyContactName || '—'}
+                            {selectedGuardianContact.emergencyContactPhone
+                              ? ` (${selectedGuardianContact.emergencyContactPhone})`
+                              : ''}
+                          </strong>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-500">No private contact record found.</p>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

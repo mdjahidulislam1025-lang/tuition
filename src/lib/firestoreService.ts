@@ -755,3 +755,35 @@ export async function verifyTutorByAdmin(params: {
     handleFirestoreError(error, OperationType.UPDATE, `tutorProfiles/${params.tutorUid}`);
   }
 }
+
+export async function verifyGuardianByAdmin(params: {
+  adminId: string;
+  guardianUid: string;
+  status: VerificationStatus;
+}): Promise<void> {
+  const firestore = assertDb();
+  try {
+    const batch = writeBatch(firestore);
+    batch.update(doc(firestore, 'guardianProfiles', params.guardianUid), {
+      verificationStatus: params.status,
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(firestore, 'users', params.guardianUid), {
+      verificationStatus: params.status,
+      updatedAt: serverTimestamp(),
+    });
+    const logId = makeId('log');
+    batch.set(doc(firestore, 'adminAuditLogs', logId), {
+      logId,
+      actorId: params.adminId,
+      action: `GUARDIAN_${params.status.toUpperCase()}`,
+      entityType: 'guardianProfiles',
+      entityId: params.guardianUid,
+      summary: `Guardian ${params.guardianUid} verification status set to ${params.status}.`,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `guardianProfiles/${params.guardianUid}`);
+  }
+}

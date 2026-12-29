@@ -129,6 +129,17 @@ export interface TutorProfileDoc {
   updatedAt?: unknown;
 }
 
+export interface GuardianProfileDoc {
+  uid: string;
+  fullName: string;
+  area: string;
+  city: string;
+  blockedTutorIds?: string[];
+  verificationStatus: VerificationStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface ActiveTuitionDoc {
   tuitionId: string;
   postId?: string;
