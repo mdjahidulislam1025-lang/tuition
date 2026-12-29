@@ -94,9 +94,10 @@ export function TuitionMediaApp() {
         setSettings((prev) => ({ ...prev, ...loadedSettings }));
       }
       if (role === 'admin') {
-        const [tp, gp, p, r, c, e, rs, ca, pa, al] = await Promise.all([
+        const [tp, gp, at, p, r, c, e, rs, ca, pa, al] = await Promise.all([
           fetchScopedCollection<TutorProfileDoc>('tutorProfiles'),
           fetchScopedCollection<GuardianProfileDoc>('guardianProfiles'),
+          fetchScopedCollection<ActiveTuitionDoc>('activeTuitions'),
           fetchScopedCollection<PaymentDoc>('payments'),
           fetchScopedCollection<RefundRequestDoc>('refundRequests'),
           fetchScopedCollection<ComplaintDoc>('complaints'),
@@ -108,6 +109,7 @@ export function TuitionMediaApp() {
         ]);
         setTutorProfiles(tp);
         setGuardianProfiles(gp);
+        setTuitions(at);
         setPayments(p);
         setRefunds(r);
         setComplaints(c);
@@ -214,6 +216,41 @@ export function TuitionMediaApp() {
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  if (route === 'admin' && userRole === 'admin') {
+    return (
+      <>
+        <FirebaseSetupBanner lang={lang} />
+        <AdminSafetyPanel
+          lang={lang}
+          adminId={authUser?.uid}
+          adminProfile={{
+            displayName: authUser?.displayName,
+            email: authUser?.email,
+            photoURL: authUser?.photoURL,
+          }}
+          settings={settings}
+          onSettingsChange={setSettings}
+          tutorProfiles={tutorProfiles}
+          guardianProfiles={guardianProfiles}
+          activeTuitions={tuitions}
+          payments={payments}
+          refunds={refunds}
+          complaints={complaints}
+          emergencies={emergencies}
+          restrictions={restrictions}
+          contactApprovals={contactApprovals}
+          acceptances={acceptances}
+          auditLogs={auditLogs}
+          onRefresh={() => authUser && loadRoleData(authUser.uid, 'admin')}
+          onToggleLang={setLang}
+          onBackHome={() => setRoute('home')}
+          onSignOut={handleLogout}
+        />
+        <OfflineIndicator lang={lang} />
+      </>
+    );
+  }
 
   return (
     <div
@@ -424,25 +461,6 @@ export function TuitionMediaApp() {
           />
         )}
 
-        {route === 'admin' && userRole === 'admin' && (
-          <AdminSafetyPanel
-            lang={lang}
-            adminId={authUser?.uid}
-            settings={settings}
-            onSettingsChange={setSettings}
-            tutorProfiles={tutorProfiles}
-            guardianProfiles={guardianProfiles}
-            payments={payments}
-            refunds={refunds}
-            complaints={complaints}
-            emergencies={emergencies}
-            restrictions={restrictions}
-            contactApprovals={contactApprovals}
-            acceptances={acceptances}
-            auditLogs={auditLogs}
-            onRefresh={() => authUser && loadRoleData(authUser.uid, 'admin')}
-          />
-        )}
       </main>
 
       <footer className="bg-white border-t border-slate-200 mt-auto">

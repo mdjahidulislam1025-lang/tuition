@@ -1,24 +1,35 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Ban,
+  Bell,
+  BookOpen,
   BookOpenCheck,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardList,
   Copy,
   CreditCard,
   FileClock,
+  Globe,
   History,
+  Home,
+  LayoutDashboard,
   Lock,
+  LogOut,
+  Menu,
   PhoneOff,
   RefreshCcw,
   Save,
+  Search,
+  Settings,
   ShieldAlert,
   ShieldCheck,
-  SlidersHorizontal,
   Smartphone,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import { isFirebaseConfigured } from '../lib/firebase';
 import {
@@ -34,11 +45,12 @@ import {
   verifyPaymentByAdmin,
   verifyTutorByAdmin,
 } from '../lib/firestoreService';
-import type { ComplaintStatus } from '../types/tuition';
 import type {
   AccountRestrictionDoc,
+  ActiveTuitionDoc,
   AdminAuditLogDoc,
   ComplaintDoc,
+  ComplaintStatus,
   ContactApprovalDoc,
   EmergencyReportDoc,
   GuardianProfileDoc,
@@ -52,10 +64,15 @@ import type {
   SystemSettingsDoc,
   TutorProfileDoc,
 } from '../types/tuition';
+import { AdminDashboardOverview } from './AdminDashboardOverview';
 import { PolicyViewer } from './PolicyViewer';
 import { StatusBadge } from './StatusBadge';
 
 export type AdminSubTab =
+  | 'dashboard'
+  | 'tutor_verification'
+  | 'guardian_verification'
+  | 'tuition_management'
   | 'tutor_safety'
   | 'guardian_safety'
   | 'tutor_code_of_conduct'
@@ -67,17 +84,23 @@ export type AdminSubTab =
   | 'contact_approvals'
   | 'policy_acceptances'
   | 'financial_audit_logs'
-  | 'policy_versions'
-  | 'tutor_verification'
-  | 'guardian_verification';
+  | 'policy_versions';
+
+interface AdminProfileInfo {
+  displayName?: string | null;
+  email?: string | null;
+  photoURL?: string | null;
+}
 
 interface AdminSafetyPanelProps {
   lang: Language;
   adminId?: string;
+  adminProfile?: AdminProfileInfo;
   settings: SystemSettingsDoc;
   onSettingsChange: (next: SystemSettingsDoc) => void;
   tutorProfiles: TutorProfileDoc[];
   guardianProfiles: GuardianProfileDoc[];
+  activeTuitions?: ActiveTuitionDoc[];
   payments: PaymentDoc[];
   refunds: RefundRequestDoc[];
   complaints: ComplaintDoc[];
@@ -87,15 +110,31 @@ interface AdminSafetyPanelProps {
   acceptances: PolicyAcceptanceDoc[];
   auditLogs: AdminAuditLogDoc[];
   onRefresh?: () => void;
+  onToggleLang?: (lang: Language) => void;
+  onBackHome?: () => void;
+  onSignOut?: () => void;
+}
+
+function TuitionLogoMark() {
+  return (
+    <svg viewBox="0 0 48 48" className="w-10 h-10 shrink-0" aria-hidden="true">
+      <path d="M24 8L6 16l18 8 18-8-18-8z" fill="#FFFFFF" />
+      <path d="M12 20.5V29c0 3 5.4 6 12 6s12-3 12-6v-8.5L24 26l-12-5.5z" fill="#99F6E4" opacity="0.9" />
+      <path d="M40 17v10" stroke="#FBBF24" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="40" cy="28.5" r="2" fill="#FBBF24" />
+    </svg>
+  );
 }
 
 export function AdminSafetyPanel({
   lang,
   adminId,
+  adminProfile,
   settings,
   onSettingsChange,
   tutorProfiles,
   guardianProfiles,
+  activeTuitions = [],
   payments,
   refunds,
   complaints,
@@ -105,8 +144,18 @@ export function AdminSafetyPanel({
   acceptances,
   auditLogs,
   onRefresh,
+  onToggleLang,
+  onBackHome,
+  onSignOut,
 }: AdminSafetyPanelProps) {
-  const [subTab, setSubTab] = useState<AdminSubTab>('tutor_verification');
+  const [subTab, setSubTab] = useState<AdminSubTab>('dashboard');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [usersGroupOpen, setUsersGroupOpen] = useState(true);
+  const [safetyGroupOpen, setSafetyGroupOpen] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [bellOpen, setBellOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
   const [draftSettings, setDraftSettings] = useState<SystemSettingsDoc>(settings);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -114,8 +163,11 @@ export function AdminSafetyPanel({
   const [refundNotes, setRefundNotes] = useState<Record<string, string>>({});
   const [complaintNotes, setComplaintNotes] = useState<Record<string, string>>({});
   const [restrictUserId, setRestrictUserId] = useState('');
-  const [restrictAction, setRestrictAction] = useState<'warning' | 'temporary_suspension' | 'restricted' | 'permanent_ban' | 'protective_hold' | 'restored'>('warning');
+  const [restrictAction, setRestrictAction] = useState<
+    'warning' | 'temporary_suspension' | 'restricted' | 'permanent_ban' | 'protective_hold' | 'restored'
+  >('warning');
   const [restrictReason, setRestrictReason] = useState('');
+
   const [selectedTutor, setSelectedTutor] = useState<TutorProfileDoc | null>(null);
   const [selectedTutorContact, setSelectedTutorContact] = useState<PrivateContactDoc | null>(null);
   const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(null);
@@ -131,6 +183,14 @@ export function AdminSafetyPanel({
     setDraftSettings(settings);
   }, [settings]);
 
+  const adminName = adminProfile?.displayName?.trim() || 'Admin';
+  const adminEmail = adminProfile?.email || '';
+  const adminInitials = adminName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase() || '')
+    .join('') || 'AD';
+
   const handleCopyTrxId = async (trxId: string) => {
     try {
       await navigator.clipboard.writeText(trxId);
@@ -141,7 +201,19 @@ export function AdminSafetyPanel({
     }
   };
 
+  const navigateTo = (tab: AdminSubTab) => {
+    setSubTab(tab);
+    setFeedback(null);
+    setMobileNavOpen(false);
+    setBellOpen(false);
+    setProfileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleInspectTutor = async (tutor: TutorProfileDoc) => {
+    setSubTab('tutor_verification');
+    setMobileNavOpen(false);
+    setBellOpen(false);
     setSelectedTutor(tutor);
     setSelectedTutorContact(null);
     setSelectedPhotoUrl(null);
@@ -166,6 +238,9 @@ export function AdminSafetyPanel({
   };
 
   const handleInspectGuardian = async (guardian: GuardianProfileDoc) => {
+    setSubTab('guardian_verification');
+    setMobileNavOpen(false);
+    setBellOpen(false);
     setSelectedGuardian(guardian);
     setSelectedGuardianContact(null);
     setLoadingGuardianDetails(true);
@@ -178,23 +253,6 @@ export function AdminSafetyPanel({
       setLoadingGuardianDetails(false);
     }
   };
-
-  const menuItems: Array<{ id: AdminSubTab; bn: string; en: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'tutor_verification', bn: '০. Tutor Profiles & Verify', en: '0. Tutor Profiles & Verify', icon: UserCheck },
-    { id: 'guardian_verification', bn: '০.১ Guardian Profiles & Verify', en: '0.1 Guardian Profiles & Verify', icon: Users },
-    { id: 'tutor_safety', bn: '১. Tutor Safety Policy', en: '1. Tutor Safety Policy', icon: ShieldCheck },
-    { id: 'guardian_safety', bn: '২. Guardian Safety Policy', en: '2. Guardian Safety Policy', icon: ShieldCheck },
-    { id: 'tutor_code_of_conduct', bn: '৩. Tutor Code of Conduct', en: '3. Tutor Code of Conduct', icon: BookOpenCheck },
-    { id: 'payment_policy', bn: '৪. Payment Policy & Settings', en: '4. Payment Policy & Settings', icon: CreditCard },
-    { id: 'refund_management', bn: '৫. Refund Management', en: '5. Refund Management', icon: RefreshCcw },
-    { id: 'complaint_management', bn: '৬. Complaint Management', en: '6. Complaint Management', icon: ClipboardList },
-    { id: 'emergency_reports', bn: '৭. Emergency Reports', en: '7. Emergency Reports', icon: ShieldAlert },
-    { id: 'suspended_accounts', bn: '৮. Suspended Accounts', en: '8. Suspended Accounts', icon: Ban },
-    { id: 'contact_approvals', bn: '৯. Contact Approval Mgmt', en: '9. Contact Approval Mgmt', icon: PhoneOff },
-    { id: 'policy_acceptances', bn: '১০. Policy Acceptance Records', en: '10. Policy Acceptance Records', icon: CheckCircle2 },
-    { id: 'financial_audit_logs', bn: '১১. Financial Audit Logs', en: '11. Financial Audit Logs', icon: History },
-    { id: 'policy_versions', bn: '১২. Policy Version Mgmt', en: '12. Policy Version Mgmt', icon: FileClock },
-  ];
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -283,23 +341,103 @@ export function AdminSafetyPanel({
     }
   };
 
-  const pendingRefundCount = refunds.filter((r) => r.status === 'refund_requested' || r.status === 'under_review').length;
-  const approvedRefundCount = refunds.filter((r) => r.status === 'approved' || r.status === 'refunded_to_wallet').length;
+  const pendingRefundCount = refunds.filter(
+    (r) => r.status === 'refund_requested' || r.status === 'under_review'
+  ).length;
+  const approvedRefundCount = refunds.filter(
+    (r) => r.status === 'approved' || r.status === 'refunded_to_wallet'
+  ).length;
   const pendingPaymentCount = payments.filter((p) => p.status === 'pending_verification').length;
+  const pendingTutorCount = tutorProfiles.filter((t) => t.verificationStatus === 'pending').length;
+  const pendingGuardianCount = guardianProfiles.filter((g) => g.verificationStatus === 'pending').length;
+  const openEmergencyCount = emergencies.filter((e) => e.status === 'open').length;
+  const pendingContactCount = contactApprovals.filter((a) => a.status === 'pending_admin').length;
+  const totalPendingAlerts =
+    pendingTutorCount +
+    pendingGuardianCount +
+    pendingPaymentCount +
+    pendingRefundCount +
+    pendingContactCount +
+    openEmergencyCount;
+
   const totalRefundAmount = refunds
     .filter((r) => r.status === 'refunded_to_wallet')
     .reduce((sum, r) => sum + Number(r.calculatedRefundAmount || 0), 0);
 
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const results: Array<{ id: string; label: string; meta: string; onSelect: () => void }> = [];
+
+    tutorProfiles.forEach((t) => {
+      if (
+        t.fullName.toLowerCase().includes(q) ||
+        t.university.toLowerCase().includes(q) ||
+        t.uid.toLowerCase().includes(q)
+      ) {
+        results.push({
+          id: `st_${t.uid}`,
+          label: t.fullName,
+          meta: `Tutor · ${t.university}`,
+          onSelect: () => {
+            setSearchQuery('');
+            handleInspectTutor(t);
+          },
+        });
+      }
+    });
+
+    guardianProfiles.forEach((g) => {
+      if (
+        g.fullName.toLowerCase().includes(q) ||
+        g.area.toLowerCase().includes(q) ||
+        g.uid.toLowerCase().includes(q)
+      ) {
+        results.push({
+          id: `sg_${g.uid}`,
+          label: g.fullName,
+          meta: `Guardian · ${g.area}, ${g.city}`,
+          onSelect: () => {
+            setSearchQuery('');
+            handleInspectGuardian(g);
+          },
+        });
+      }
+    });
+
+    payments.forEach((p) => {
+      if (
+        p.transactionId.toLowerCase().includes(q) ||
+        p.tuitionId.toLowerCase().includes(q) ||
+        p.paymentId.toLowerCase().includes(q)
+      ) {
+        results.push({
+          id: `sp_${p.paymentId}`,
+          label: `TrxID: ${p.transactionId}`,
+          meta: `Payment · ৳${Number(p.amount).toLocaleString()} · ${p.payerRole}`,
+          onSelect: () => {
+            setSearchQuery('');
+            navigateTo('payment_policy');
+          },
+        });
+      }
+    });
+
+    return results.slice(0, 8);
+  }, [searchQuery, tutorProfiles, guardianProfiles, payments]);
+
   const renderGuardianVerificationSection = () => (
     <div className="space-y-5">
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
           <h4 className="text-sm font-bold text-[#063B37]">
             {lang === 'bn'
               ? 'নিবন্ধিত অভিভাবক তালিকা ও ভেরিফিকেশন (শুধু Admin)'
               : 'Registered Guardian Profiles & Verification (Admin Only)'}
           </h4>
-          <span className="text-xs font-mono text-slate-500">{guardianProfiles.length} total</span>
+          <span className="text-xs font-mono tabular-nums text-slate-500">
+            {guardianProfiles.length} total
+          </span>
         </div>
         {guardianProfiles.length === 0 ? (
           <div className="px-6 py-10 text-center text-sm text-slate-500">
@@ -332,12 +470,12 @@ export function AdminSafetyPanel({
       </div>
 
       {selectedGuardian && (
-        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
               <h4 className="text-base font-bold text-[#063B37]">{selectedGuardian.fullName}</h4>
               <p className="text-xs font-mono text-slate-500">{selectedGuardian.uid}</p>
-              <div className="mt-1">
+              <div className="mt-1.5">
                 <StatusBadge status={selectedGuardian.verificationStatus} lang={lang} />
               </div>
             </div>
@@ -362,7 +500,7 @@ export function AdminSafetyPanel({
                     });
                   }
                 }}
-                className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800"
+                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800"
               >
                 Verify Guardian
               </button>
@@ -383,7 +521,7 @@ export function AdminSafetyPanel({
                     setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Action failed.' });
                   }
                 }}
-                className="px-3 py-1.5 text-xs font-semibold text-rose-700 border border-rose-300 rounded-lg hover:bg-rose-50"
+                className="px-3.5 py-1.5 text-xs font-semibold text-rose-700 border border-rose-300 rounded-lg hover:bg-rose-50"
               >
                 Reject
               </button>
@@ -405,7 +543,7 @@ export function AdminSafetyPanel({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200">
+          <div className="pt-4 border-t border-slate-100">
             <p className="text-xs font-bold text-[#063B37] mb-2">Private Contact Info (Admin Only)</p>
             {loadingGuardianDetails ? (
               <p className="text-xs text-slate-500">Loading private contact details...</p>
@@ -444,60 +582,481 @@ export function AdminSafetyPanel({
     </div>
   );
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-[#063B37]">
-            {lang === 'bn' ? 'Safety & Policy Management' : 'Safety & Policy Management'}
-          </h2>
-          <p className="text-sm text-slate-600 mt-1">
-            {lang === 'bn'
-              ? 'সকল সংবেদনশীল Admin কার্যক্রমের জন্য Role-based Access Control এবং অপরিবর্তনীয় Audit Log বাধ্যতামূলক।'
-              : 'All sensitive Admin actions enforce Role-based Access Control and immutable audit logging.'}
-          </p>
+  const navItemClass = (active: boolean) =>
+    `w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-colors whitespace-nowrap ${
+      active
+        ? 'bg-[#01796F] text-white'
+        : 'text-[#D7EAE7]/85 hover:bg-white/8 hover:text-white'
+    }`;
+
+  const subNavItemClass = (active: boolean) =>
+    `w-full flex items-center justify-between gap-2 pl-10 pr-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+      active ? 'text-[#5EEAD4] font-semibold bg-white/6' : 'text-[#C6DDD9]/75 hover:text-white hover:bg-white/5'
+    }`;
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-[#062B28] text-white select-none">
+      {/* Brand Lockup */}
+      <div className="px-5 pt-6 pb-5 flex flex-col items-center text-center border-b border-white/10">
+        <div className="flex items-center justify-between w-full lg:justify-center">
+          <button
+            type="button"
+            onClick={() => navigateTo('dashboard')}
+            className="flex flex-col items-center gap-1 mx-auto"
+          >
+            <TuitionLogoMark />
+            <span className="text-lg font-extrabold tracking-tight text-white">Tuition Media</span>
+            <span className="text-[11px] font-medium text-[#99D6CE] tracking-wide">
+              Learn · Teach · Grow
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            className="lg:hidden p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 absolute right-3 top-4"
+            aria-label="Close sidebar"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
-        <span className="text-xs font-mono tabular-nums text-slate-500">
-          Policy v{settings.activePolicyVersion}
-        </span>
       </div>
 
-      {/* 12-item Admin Submenu */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <aside className="lg:col-span-4 xl:col-span-3 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 bg-[#063B37] text-white text-xs font-semibold flex items-center gap-2">
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            {lang === 'bn' ? 'অ্যাডমিন কন্ট্রোল মেনু' : 'Admin Controls'}
+      {/* Scrollable Navigation */}
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <button
+          type="button"
+          onClick={() => navigateTo('dashboard')}
+          className={navItemClass(subTab === 'dashboard')}
+        >
+          <LayoutDashboard className="w-4 h-4 shrink-0" />
+          <span>{lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</span>
+        </button>
+
+        {/* User Management Group */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setUsersGroupOpen((v) => !v)}
+            className={navItemClass(false)}
+          >
+            <Users className="w-4 h-4 shrink-0" />
+            <span className="flex-1 text-left">
+              {lang === 'bn' ? 'ইউজার ম্যানেজমেন্ট' : 'User Management'}
+            </span>
+            {usersGroupOpen ? (
+              <ChevronDown className="w-3.5 h-3.5 opacity-75" />
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5 opacity-75" />
+            )}
+          </button>
+          {usersGroupOpen && (
+            <div className="mt-0.5 space-y-0.5">
+              <button
+                type="button"
+                onClick={() => navigateTo('tutor_verification')}
+                className={subNavItemClass(subTab === 'tutor_verification')}
+              >
+                <span className="truncate">{lang === 'bn' ? 'টিউটর যাচাই' : 'Tutor Management'}</span>
+                <span className="font-mono text-[11px] opacity-80">{tutorProfiles.length}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('guardian_verification')}
+                className={subNavItemClass(subTab === 'guardian_verification')}
+              >
+                <span className="truncate">{lang === 'bn' ? 'অভিভাবক যাচাই' : 'Guardian Management'}</span>
+                <span className="font-mono text-[11px] opacity-80">{guardianProfiles.length}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('suspended_accounts')}
+                className={subNavItemClass(subTab === 'suspended_accounts')}
+              >
+                <span className="truncate">{lang === 'bn' ? 'সাসপেন্ড অ্যাকাউন্ট' : 'Suspended Accounts'}</span>
+                {restrictions.length > 0 && (
+                  <span className="font-mono text-[11px] opacity-80">{restrictions.length}</span>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigateTo('tuition_management')}
+          className={navItemClass(subTab === 'tuition_management')}
+        >
+          <BookOpen className="w-4 h-4 shrink-0" />
+          <span className="flex-1 text-left">
+            {lang === 'bn' ? 'টিউশন ম্যানেজমেন্ট' : 'Tuition Management'}
+          </span>
+          <span className="font-mono text-[11px] opacity-80">{activeTuitions.length}</span>
+        </button>
+
+        {/* Safety & Policy Management Group */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setSafetyGroupOpen((v) => !v)}
+            className={navItemClass(false)}
+          >
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span className="flex-1 text-left truncate">
+              {lang === 'bn' ? 'নিরাপত্তা ও নীতিমালা' : 'Safety & Policy'}
+            </span>
+            {safetyGroupOpen ? (
+              <ChevronDown className="w-3.5 h-3.5 opacity-75" />
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5 opacity-75" />
+            )}
+          </button>
+          {safetyGroupOpen && (
+            <div className="mt-0.5 space-y-0.5">
+              <button
+                type="button"
+                onClick={() => navigateTo('tutor_safety')}
+                className={subNavItemClass(
+                  subTab === 'tutor_safety' ||
+                    subTab === 'guardian_safety' ||
+                    subTab === 'tutor_code_of_conduct'
+                )}
+              >
+                <span className="truncate">{lang === 'bn' ? 'নীতিমালা সমূহ' : 'Policies & Guidelines'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('complaint_management')}
+                className={subNavItemClass(subTab === 'complaint_management')}
+              >
+                <span className="truncate">{lang === 'bn' ? 'অভিযোগ সমূহ' : 'Complaints'}</span>
+                {complaints.length > 0 && (
+                  <span className="font-mono text-[11px] opacity-80">{complaints.length}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('emergency_reports')}
+                className={subNavItemClass(subTab === 'emergency_reports')}
+              >
+                <span className="truncate">{lang === 'bn' ? 'জরুরি রিপোর্ট' : 'Emergency Reports'}</span>
+                {openEmergencyCount > 0 && (
+                  <span className="font-mono text-[11px] text-rose-300">{openEmergencyCount}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('contact_approvals')}
+                className={subNavItemClass(subTab === 'contact_approvals')}
+              >
+                <span className="truncate">{lang === 'bn' ? 'কন্টাক্ট অনুমোদন' : 'Contact Approvals'}</span>
+                {pendingContactCount > 0 && (
+                  <span className="font-mono text-[11px] text-amber-300">{pendingContactCount}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('refund_management')}
+                className={subNavItemClass(subTab === 'refund_management')}
+              >
+                <span className="truncate">{lang === 'bn' ? 'রিফান্ড ম্যানেজমেন্ট' : 'Refund Management'}</span>
+                {pendingRefundCount > 0 && (
+                  <span className="font-mono text-[11px] text-amber-300">{pendingRefundCount}</span>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigateTo('payment_policy')}
+          className={navItemClass(subTab === 'payment_policy')}
+        >
+          <CreditCard className="w-4 h-4 shrink-0" />
+          <span className="flex-1 text-left">
+            {lang === 'bn' ? 'বিকাশ পেমেন্ট' : 'Payment Management'}
+          </span>
+          {pendingPaymentCount > 0 && (
+            <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-amber-500 text-white">
+              {pendingPaymentCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigateTo('policy_acceptances')}
+          className={navItemClass(subTab === 'policy_acceptances')}
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{lang === 'bn' ? 'নীতিমালা সম্মতি' : 'Policy Acceptances'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigateTo('financial_audit_logs')}
+          className={navItemClass(subTab === 'financial_audit_logs')}
+        >
+          <History className="w-4 h-4 shrink-0" />
+          <span>{lang === 'bn' ? 'অডিট লগ' : 'Audit Logs'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigateTo('policy_versions')}
+          className={navItemClass(subTab === 'policy_versions')}
+        >
+          <Settings className="w-4 h-4 shrink-0" />
+          <span>{lang === 'bn' ? 'সেটিংস ও ভার্সন' : 'Settings & Version'}</span>
+        </button>
+      </nav>
+
+      {/* Sidebar Bottom Real Actions (no fake uptime/system status telemetry) */}
+      <div className="p-3 border-t border-white/10 space-y-1">
+        {onBackHome && (
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#D7EAE7]/90 hover:bg-white/8 hover:text-white transition-colors"
+          >
+            <Home className="w-4 h-4 shrink-0" />
+            <span>{lang === 'bn' ? 'মূল অ্যাপে ফিরুন' : 'Back to App'}</span>
+          </button>
+        )}
+        {onSignOut && (
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-200 hover:bg-rose-500/20 hover:text-white transition-colors"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span>{lang === 'bn' ? 'সাইন আউট' : 'Sign Out'}</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F3F8F7] flex">
+      {/* Desktop Fixed Dark Sidebar */}
+      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen overflow-hidden">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Drawer Sidebar */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileNavOpen(false)} />
+          <aside className="relative w-72 max-w-[85vw] h-full z-10">{sidebarContent}</aside>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Clean White Workspace Top Bar */}
+        <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 flex-1 min-w-0 max-w-xl">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 shrink-0"
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={
+                  lang === 'bn'
+                    ? 'টিউটর, অভিভাবক বা TrxID খুঁজুন...'
+                    : 'Search tutors, guardians, or TrxID...'
+                }
+                className="w-full pl-10 pr-4 py-2 text-sm bg-slate-100 border border-transparent focus:border-[#01796F] focus:bg-white rounded-xl outline-none transition-colors"
+              />
+              {searchResults.length > 0 && (
+                <div className="absolute left-0 right-0 mt-2 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden z-50">
+                  {searchResults.map((res) => (
+                    <button
+                      key={res.id}
+                      type="button"
+                      onClick={res.onSelect}
+                      className="w-full text-left px-4 py-2.5 hover:bg-[#E6F4F2] border-b border-slate-100 last:border-b-0 transition-colors"
+                    >
+                      <p className="text-xs font-bold text-[#063B37] truncate">{res.label}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{res.meta}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-          <nav className="divide-y divide-slate-100">
-            {menuItems.map((item) => {
-              const Icon = item.icon;
-              const active = subTab === item.id;
-              return (
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {onToggleLang && (
+              <div className="hidden sm:inline-flex items-center p-0.5 bg-slate-100 rounded-lg text-xs">
+                <Globe className="w-3.5 h-3.5 text-slate-400 ml-2 mr-1" />
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => {
-                    setSubTab(item.id);
-                    setFeedback(null);
-                  }}
-                  className={`w-full text-left px-4 py-3 text-xs font-semibold flex items-center gap-2.5 transition-colors ${
-                    active ? 'bg-[#E6F4F2] text-[#01796F]' : 'text-slate-700 hover:bg-slate-50'
+                  onClick={() => onToggleLang('bn')}
+                  className={`px-2 py-1 font-semibold rounded-md transition-colors ${
+                    lang === 'bn' ? 'bg-white text-[#063B37]' : 'text-slate-500 hover:text-[#063B37]'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{lang === 'bn' ? item.bn : item.en}</span>
+                  বাংলা
                 </button>
-              );
-            })}
-          </nav>
-        </aside>
+                <button
+                  type="button"
+                  onClick={() => onToggleLang('en')}
+                  className={`px-2 py-1 font-semibold rounded-md transition-colors ${
+                    lang === 'en' ? 'bg-white text-[#063B37]' : 'text-slate-500 hover:text-[#063B37]'
+                  }`}
+                >
+                  EN
+                </button>
+              </div>
+            )}
 
-        {/* Active Admin View */}
-        <div className="lg:col-span-8 xl:col-span-9 space-y-6">
+            {/* Pending Approvals Notification Bell */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setBellOpen((v) => !v);
+                  setProfileMenuOpen(false);
+                }}
+                className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
+                aria-label="Pending notifications"
+              >
+                <Bell className="w-5 h-5" />
+                {totalPendingAlerts > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {totalPendingAlerts > 99 ? '99+' : totalPendingAlerts}
+                  </span>
+                )}
+              </button>
+              {bellOpen && (
+                <div className="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-xl shadow-lg p-3 z-50 space-y-1.5">
+                  <p className="text-xs font-bold text-[#063B37] px-2 pb-1.5 border-b border-slate-100">
+                    {lang === 'bn' ? 'পেন্ডিং রিভিউ সমূহ' : 'Pending Review Items'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('tutor_verification')}
+                    className="w-full flex items-center justify-between px-2 py-1.5 text-xs hover:bg-slate-50 rounded-lg"
+                  >
+                    <span>Pending Tutors</span>
+                    <strong className="font-mono text-[#01796F]">{pendingTutorCount}</strong>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('guardian_verification')}
+                    className="w-full flex items-center justify-between px-2 py-1.5 text-xs hover:bg-slate-50 rounded-lg"
+                  >
+                    <span>Pending Guardians</span>
+                    <strong className="font-mono text-[#01796F]">{pendingGuardianCount}</strong>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('payment_policy')}
+                    className="w-full flex items-center justify-between px-2 py-1.5 text-xs hover:bg-slate-50 rounded-lg"
+                  >
+                    <span>Pending bKash TrxID</span>
+                    <strong className="font-mono text-amber-600">{pendingPaymentCount}</strong>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('refund_management')}
+                    className="w-full flex items-center justify-between px-2 py-1.5 text-xs hover:bg-slate-50 rounded-lg"
+                  >
+                    <span>Pending Refunds</span>
+                    <strong className="font-mono text-rose-600">{pendingRefundCount}</strong>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('emergency_reports')}
+                    className="w-full flex items-center justify-between px-2 py-1.5 text-xs hover:bg-slate-50 rounded-lg"
+                  >
+                    <span>Open Emergencies</span>
+                    <strong className="font-mono text-rose-600">{openEmergencyCount}</strong>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Real Admin Profile Menu */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileMenuOpen((v) => !v);
+                  setBellOpen(false);
+                }}
+                className="flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-xl hover:bg-slate-100 transition-colors"
+              >
+                {adminProfile?.photoURL ? (
+                  <img
+                    src={adminProfile.photoURL}
+                    alt={adminName}
+                    referrerPolicy="no-referrer"
+                    className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-[#01796F] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    {adminInitials}
+                  </div>
+                )}
+                <div className="hidden md:block text-left leading-tight">
+                  <p className="text-xs font-bold text-[#063B37] max-w-[120px] truncate">{adminName}</p>
+                  <p className="text-[11px] text-slate-500">Super Admin</p>
+                </div>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden md:block" />
+              </button>
+
+              {profileMenuOpen && (
+                <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-50">
+                  {adminEmail && (
+                    <div className="px-3 py-2 border-b border-slate-100 mb-1">
+                      <p className="text-xs font-bold text-[#063B37] truncate">{adminName}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{adminEmail}</p>
+                    </div>
+                  )}
+                  {onBackHome && (
+                    <button
+                      type="button"
+                      onClick={onBackHome}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-lg"
+                    >
+                      <Home className="w-3.5 h-3.5" />
+                      {lang === 'bn' ? 'মূল অ্যাপে ফিরুন' : 'Back to App'}
+                    </button>
+                  )}
+                  {onSignOut && (
+                    <button
+                      type="button"
+                      onClick={onSignOut}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 rounded-lg"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      {lang === 'bn' ? 'সাইন আউট' : 'Sign Out'}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Active Admin Page Body */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-7 space-y-6 max-w-[1600px] w-full mx-auto">
           {feedback && (
             <div
-              className={`px-4 py-3 rounded-lg border text-sm font-medium ${
+              className={`px-4 py-3 rounded-xl border text-sm font-medium ${
                 feedback.type === 'ok'
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                   : 'bg-rose-50 border-rose-200 text-rose-800'
@@ -507,18 +1066,91 @@ export function AdminSafetyPanel({
             </div>
           )}
 
+          {subTab === 'dashboard' && (
+            <AdminDashboardOverview
+              lang={lang}
+              adminName={adminName}
+              tutorProfiles={tutorProfiles}
+              guardianProfiles={guardianProfiles}
+              activeTuitions={activeTuitions}
+              payments={payments}
+              refunds={refunds}
+              complaints={complaints}
+              emergencies={emergencies}
+              contactApprovals={contactApprovals}
+              auditLogs={auditLogs}
+              onNavigate={(tab) => navigateTo(tab)}
+              onInspectTutor={handleInspectTutor}
+              onInspectGuardian={handleInspectGuardian}
+            />
+          )}
+
+          {subTab === 'tuition_management' && (
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <h3 className="text-base font-bold text-[#063B37]">
+                  {lang === 'bn' ? 'চলমান টিউশন তালিকা' : 'Active Tuitions Management'}
+                </h3>
+                <span className="text-xs font-mono tabular-nums text-slate-500">
+                  {activeTuitions.length} total
+                </span>
+              </div>
+              {activeTuitions.length === 0 ? (
+                <div className="px-6 py-12 text-center text-sm text-slate-500">
+                  {lang === 'bn'
+                    ? 'কোনো সক্রিয় টিউশন রেকর্ড এখনো তৈরি হয়নি।'
+                    : 'No active tuitions recorded in Firestore yet.'}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
+                      <tr>
+                        <th className="px-5 py-3">Tuition</th>
+                        <th className="px-5 py-3 text-right">Monthly Salary</th>
+                        <th className="px-5 py-3">Payment Status</th>
+                        <th className="px-5 py-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activeTuitions.map((t) => (
+                        <tr key={t.tuitionId} className="hover:bg-slate-50/70">
+                          <td className="px-5 py-3">
+                            <p className="font-semibold text-[#063B37]">{t.title}</p>
+                            <p className="text-xs font-mono text-slate-500">{t.tuitionId}</p>
+                          </td>
+                          <td className="px-5 py-3 text-right font-mono tabular-nums font-semibold text-[#063B37]">
+                            ৳{Number(t.monthlyTuitionSalary || 0).toLocaleString()}
+                          </td>
+                          <td className="px-5 py-3 text-xs capitalize text-slate-600">
+                            {t.guardianPaidStatus}
+                          </td>
+                          <td className="px-5 py-3">
+                            <StatusBadge status={t.status} lang={lang} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
           {subTab === 'guardian_verification' && renderGuardianVerificationSection()}
 
           {subTab === 'tutor_verification' && (
             <div className="space-y-5">
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
                   <h4 className="text-sm font-bold text-[#063B37]">
                     {lang === 'bn'
                       ? 'নিবন্ধিত টিউটর তালিকা ও ভেরিফিকেশন'
                       : 'Registered Tutor Profiles & Verification'}
                   </h4>
-                  <span className="text-xs font-mono text-slate-500">{tutorProfiles.length} total</span>
+                  <span className="text-xs font-mono tabular-nums text-slate-500">
+                    {tutorProfiles.length} total
+                  </span>
                 </div>
                 {tutorProfiles.length === 0 ? (
                   <div className="px-6 py-10 text-center text-sm text-slate-500">
@@ -553,8 +1185,8 @@ export function AdminSafetyPanel({
               </div>
 
               {selectedTutor && (
-                <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+                <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
                     <div className="flex items-center gap-4">
                       {selectedPhotoUrl && (
                         <img
@@ -585,7 +1217,7 @@ export function AdminSafetyPanel({
                             setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Verification failed.' });
                           }
                         }}
-                        className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800"
+                        className="px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800"
                       >
                         Verify Tutor
                       </button>
@@ -602,7 +1234,7 @@ export function AdminSafetyPanel({
                             setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Action failed.' });
                           }
                         }}
-                        className="px-3 py-1.5 text-xs font-semibold text-rose-700 border border-rose-300 rounded-lg hover:bg-rose-50"
+                        className="px-3.5 py-1.5 text-xs font-semibold text-rose-700 border border-rose-300 rounded-lg hover:bg-rose-50"
                       >
                         Reject
                       </button>
@@ -622,7 +1254,7 @@ export function AdminSafetyPanel({
                     <div className="sm:col-span-2 lg:col-span-3"><span className="text-slate-500 block">Experience</span><strong className="text-[#063B37]">{selectedTutor.experience || '—'}</strong></div>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-200">
+                  <div className="pt-4 border-t border-slate-100">
                     <p className="text-xs font-bold text-[#063B37] mb-2">Private Contact &amp; Student ID (Admin Only)</p>
                     {loadingTutorDetails ? (
                       <p className="text-xs text-slate-500">Loading private contact details...</p>
@@ -658,7 +1290,7 @@ export function AdminSafetyPanel({
                 </div>
               )}
 
-              {/* Guardian Profiles & Verification directly below Tutor Profiles */}
+              {/* Guardian Profiles & Verification stacked directly below Tutor Profiles */}
               {renderGuardianVerificationSection()}
             </div>
           )}
@@ -681,7 +1313,7 @@ export function AdminSafetyPanel({
             <div className="space-y-6">
               <form
                 onSubmit={handleSaveSettings}
-                className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
+                className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5"
               >
                 <h3 className="text-lg font-bold text-[#063B37]">
                   {lang === 'bn'
@@ -689,7 +1321,7 @@ export function AdminSafetyPanel({
                     : 'bKash Send Money, Commission & Refund Settings'}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="md:col-span-2 bg-[#E6F4F2] border border-[#B2DFDB] rounded-lg p-4 space-y-2">
+                  <div className="md:col-span-2 bg-[#E6F4F2] border border-[#B2DFDB] rounded-xl p-4 space-y-2">
                     <label className="text-xs font-bold text-[#063B37] flex items-center gap-1.5">
                       <Smartphone className="w-4 h-4 text-[#01796F]" />
                       {lang === 'bn'
@@ -744,7 +1376,7 @@ export function AdminSafetyPanel({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {lang === 'bn' ? 'Case 2: Partial Payment Charge (%)' : 'Case 2: Partial Payment Charge (%)'}
+                      Case 2: Partial Payment Charge (%)
                     </label>
                     <input
                       type="number"
@@ -759,7 +1391,7 @@ export function AdminSafetyPanel({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {lang === 'bn' ? 'Case 3: Full Payment Charge (%)' : 'Case 3: Full Payment Charge (%)'}
+                      Case 3: Full Payment Charge (%)
                     </label>
                     <input
                       type="number"
@@ -774,7 +1406,7 @@ export function AdminSafetyPanel({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {lang === 'bn' ? 'Refund Calculation Base' : 'Refund Calculation Base'}
+                      Refund Calculation Base
                     </label>
                     <select
                       value={draftSettings.refundCalculationBase}
@@ -794,7 +1426,7 @@ export function AdminSafetyPanel({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {lang === 'bn' ? 'Case 1 Deadline (Days)' : 'Case 1 Deadline (Days)'}
+                      Case 1 Deadline (Days)
                     </label>
                     <input
                       type="number"
@@ -853,7 +1485,7 @@ export function AdminSafetyPanel({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-lg hover:bg-[#01635B] disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-xl hover:bg-[#01635B] disabled:opacity-50"
                 >
                   <Save className="w-4 h-4" />
                   {saving ? 'Saving...' : lang === 'bn' ? 'সেটিংস সংরক্ষণ করুন' : 'Save System Settings'}
@@ -861,15 +1493,15 @@ export function AdminSafetyPanel({
               </form>
 
               {/* bKash Transaction ID Verification Queue (Admin Only) */}
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-sm font-bold text-[#063B37] flex items-center gap-2">
                     <Lock className="w-4 h-4 text-[#01796F]" />
                     {lang === 'bn'
                       ? 'বিকাশ Transaction ID (TrxID) যাচাই তালিকা (শুধু Admin)'
                       : 'bKash Transaction ID (TrxID) Verification Queue (Admin Only)'}
                   </h4>
-                  <span className="text-xs font-mono text-slate-600">
+                  <span className="text-xs font-mono tabular-nums text-slate-600">
                     {pendingPaymentCount} pending · {payments.length} total
                   </span>
                 </div>
@@ -915,9 +1547,7 @@ export function AdminSafetyPanel({
                               <div className="font-semibold text-[#063B37] capitalize">
                                 {p.payerRole} · {p.feeType.replace(/_/g, ' ')}
                               </div>
-                              <div className="font-mono text-[11px] text-slate-500">
-                                {p.tuitionId}
-                              </div>
+                              <div className="font-mono text-[11px] text-slate-500">{p.tuitionId}</div>
                             </td>
                             <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#063B37]">
                               {p.amount.toLocaleString()} BDT
@@ -958,19 +1588,19 @@ export function AdminSafetyPanel({
           {subTab === 'refund_management' && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-white border border-slate-200 rounded-xl p-5">
+                <div className="bg-white border border-slate-200 rounded-2xl p-5">
                   <p className="text-xs text-slate-500">Pending Refund</p>
                   <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1">
                     {pendingRefundCount}
                   </p>
                 </div>
-                <div className="bg-white border border-slate-200 rounded-xl p-5">
+                <div className="bg-white border border-slate-200 rounded-2xl p-5">
                   <p className="text-xs text-slate-500">Approved / Refunded</p>
                   <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1">
                     {approvedRefundCount}
                   </p>
                 </div>
-                <div className="bg-white border border-slate-200 rounded-xl p-5">
+                <div className="bg-white border border-slate-200 rounded-2xl p-5">
                   <p className="text-xs text-slate-500">Total Refund Amount</p>
                   <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1">
                     {totalRefundAmount.toLocaleString()} BDT
@@ -978,8 +1608,8 @@ export function AdminSafetyPanel({
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-200">
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100">
                   <h4 className="text-sm font-bold text-[#063B37]">
                     {lang === 'bn' ? 'রিফান্ড অনুমোদন ও ওয়ালেট সমন্বয়' : 'Refund Requests Queue'}
                   </h4>
@@ -1044,8 +1674,8 @@ export function AdminSafetyPanel({
           )}
 
           {subTab === 'complaint_management' && (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200">
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100">
                 <h4 className="text-sm font-bold text-[#063B37]">Complaint Management</h4>
               </div>
               {complaints.length === 0 ? (
@@ -1106,8 +1736,8 @@ export function AdminSafetyPanel({
           )}
 
           {subTab === 'emergency_reports' && (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200">
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100">
                 <h4 className="text-sm font-bold text-[#063B37]">Emergency Reports</h4>
               </div>
               {emergencies.length === 0 ? (
@@ -1174,7 +1804,7 @@ export function AdminSafetyPanel({
                     setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Action failed.' });
                   }
                 }}
-                className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+                className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4"
               >
                 <h4 className="text-sm font-bold text-[#063B37]">Apply Account Warning / Suspension / Restore</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1217,8 +1847,8 @@ export function AdminSafetyPanel({
                 </button>
               </form>
 
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-200">
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100">
                   <h4 className="text-sm font-bold text-[#063B37]">Suspended &amp; Restricted Accounts</h4>
                 </div>
                 {restrictions.length === 0 ? (
@@ -1244,8 +1874,8 @@ export function AdminSafetyPanel({
           )}
 
           {subTab === 'contact_approvals' && (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200">
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100">
                 <h4 className="text-sm font-bold text-[#063B37]">Contact Approval Management</h4>
               </div>
               {contactApprovals.length === 0 ? (
@@ -1288,8 +1918,8 @@ export function AdminSafetyPanel({
           )}
 
           {subTab === 'policy_acceptances' && (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200">
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100">
                 <h4 className="text-sm font-bold text-[#063B37]">Policy Acceptance Records (Immutable)</h4>
               </div>
               {acceptances.length === 0 ? (
@@ -1324,9 +1954,9 @@ export function AdminSafetyPanel({
           )}
 
           {subTab === 'financial_audit_logs' && (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200">
-                <h4 className="text-sm font-bold text-[#063B37]">Financial & Admin Audit Logs (Immutable)</h4>
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100">
+                <h4 className="text-sm font-bold text-[#063B37]">Financial &amp; Admin Audit Logs (Immutable)</h4>
               </div>
               {auditLogs.length === 0 ? (
                 <div className="px-6 py-8 text-center text-sm text-slate-500">
@@ -1348,7 +1978,7 @@ export function AdminSafetyPanel({
           )}
 
           {subTab === 'policy_versions' && (
-            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
               <h4 className="text-lg font-bold text-[#063B37]">Policy Version Management</h4>
               <p className="text-sm text-slate-600">
                 {lang === 'bn'
@@ -1361,9 +1991,17 @@ export function AdminSafetyPanel({
                   v{settings.activePolicyVersion}
                 </span>
               </div>
+              <button
+                type="button"
+                onClick={() => navigateTo('payment_policy')}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#01796F] text-white text-xs font-semibold rounded-xl hover:bg-[#01635B]"
+              >
+                <CreditCard className="w-4 h-4" />
+                {lang === 'bn' ? 'পেমেন্ট ও বিকাশ সেটিংস খুলুন' : 'Open bKash & Payment Settings'}
+              </button>
             </div>
           )}
-        </div>
+        </main>
       </div>
     </div>
   );
