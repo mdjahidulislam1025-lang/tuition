@@ -8,7 +8,7 @@ service firebase.storage {
     function isAdmin() {
       return isSignedIn() && (
         firestore.exists(/databases/ai-studio-tuitionmedia-366d960f-1db6-4708-a26c-335c621f1851/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'mdjahidulislam1025@gmail.com'
+        request.auth.token.email in ['mdjahidulislam1025@gmail.com', 'ambikapaul46@gmail.com']
       );
     }
 

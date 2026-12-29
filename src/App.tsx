@@ -44,6 +44,12 @@ import {
 
 type ActiveRoute = 'home' | 'policies' | 'guardian' | 'tutor' | 'admin';
 
+const ADMIN_EMAILS = ['mdjahidulislam1025@gmail.com', 'ambikapaul46@gmail.com'];
+
+function isVerifiedAdminEmail(user: User): boolean {
+  return Boolean(user.emailVerified && user.email && ADMIN_EMAILS.includes(user.email.toLowerCase()));
+}
+
 export function TuitionMediaApp() {
   const [lang, setLang] = useState<Language>('en');
   const [route, setRoute] = useState<ActiveRoute>('home');
@@ -134,8 +140,7 @@ export function TuitionMediaApp() {
       setAuthUser(u);
       if (u) {
         try {
-          const isBootstrappedAdmin =
-            u.emailVerified && u.email === 'mdjahidulislam1025@gmail.com';
+          const isBootstrappedAdmin = isVerifiedAdminEmail(u);
           const docData = await fetchUserDoc(u.uid);
           if (docData?.role) {
             const role = docData.role as UserRole;
@@ -152,7 +157,7 @@ export function TuitionMediaApp() {
             setNeedsOnboarding(true);
           }
         } catch {
-          if (u.emailVerified && u.email === 'mdjahidulislam1025@gmail.com') {
+          if (isVerifiedAdminEmail(u)) {
             setUserRole('admin');
             setNeedsOnboarding(false);
             setRoute('admin');
