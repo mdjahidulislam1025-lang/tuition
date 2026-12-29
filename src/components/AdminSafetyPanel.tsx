@@ -233,7 +233,7 @@ export function AdminSafetyPanel({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-[#0B1633]">
+          <h2 className="text-2xl font-bold text-[#063B37]">
             {lang === 'bn' ? 'Safety & Policy Management' : 'Safety & Policy Management'}
           </h2>
           <p className="text-sm text-slate-600 mt-1">
@@ -250,7 +250,7 @@ export function AdminSafetyPanel({
       {/* 12-item Admin Submenu */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <aside className="lg:col-span-4 xl:col-span-3 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 bg-[#0B1633] text-white text-xs font-semibold flex items-center gap-2">
+          <div className="px-4 py-3 border-b border-slate-200 bg-[#063B37] text-white text-xs font-semibold flex items-center gap-2">
             <SlidersHorizontal className="w-3.5 h-3.5" />
             {lang === 'bn' ? 'অ্যাডমিন কন্ট্রোল মেনু (১২টি সেকশন)' : 'Admin Controls (12 Sections)'}
           </div>
@@ -267,7 +267,7 @@ export function AdminSafetyPanel({
                     setFeedback(null);
                   }}
                   className={`w-full text-left px-4 py-3 text-xs font-semibold flex items-center gap-2.5 transition-colors ${
-                    active ? 'bg-blue-50 text-[#1D4ED8]' : 'text-slate-700 hover:bg-slate-50'
+                    active ? 'bg-[#E6F4F2] text-[#01796F]' : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -296,7 +296,7 @@ export function AdminSafetyPanel({
             <div className="space-y-5">
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
-                  <h4 className="text-sm font-bold text-[#0B1633]">
+                  <h4 className="text-sm font-bold text-[#063B37]">
                     {lang === 'bn'
                       ? 'নিবন্ধিত টিউটর তালিকা ও ভেরিফিকেশন'
                       : 'Registered Tutor Profiles & Verification'}
@@ -312,7 +312,7 @@ export function AdminSafetyPanel({
                     {tutorProfiles.map((t) => (
                       <div key={t.uid} className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-[#0B1633] truncate">{t.fullName}</p>
+                          <p className="text-sm font-bold text-[#063B37] truncate">{t.fullName}</p>
                           <p className="text-xs text-slate-600">
                             {t.university}
                             {t.department ? ` · ${t.department}` : ''}
@@ -324,7 +324,7 @@ export function AdminSafetyPanel({
                           <button
                             type="button"
                             onClick={() => handleInspectTutor(t)}
-                            className="px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] border border-blue-200 bg-blue-50 rounded-lg hover:bg-blue-100"
+                            className="px-3 py-1.5 text-xs font-semibold text-[#01796F] border border-[#B2DFDB] bg-[#E6F4F2] rounded-lg hover:bg-[#CDEAE6]"
                           >
                             {lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Inspect Details'}
                           </button>
@@ -347,7 +347,7 @@ export function AdminSafetyPanel({
                         />
                       )}
                       <div>
-                        <h4 className="text-base font-bold text-[#0B1633]">{selectedTutor.fullName}</h4>
+                        <h4 className="text-base font-bold text-[#063B37]">{selectedTutor.fullName}</h4>
                         <p className="text-xs font-mono text-slate-500">{selectedTutor.uid}</p>
                         <div className="mt-1">
                           <StatusBadge status={selectedTutor.verificationStatus} lang={lang} />
@@ -393,34 +393,34 @@ export function AdminSafetyPanel({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                    <div><span className="text-slate-500 block">Qualification</span><strong className="text-[#0B1633]">{selectedTutor.academicQualification || '—'}</strong></div>
-                    <div><span className="text-slate-500 block">Honours</span><strong className="text-[#0B1633]">{selectedTutor.honoursDegree || '—'}</strong></div>
-                    <div><span className="text-slate-500 block">University / College</span><strong className="text-[#0B1633]">{selectedTutor.university}</strong></div>
-                    <div><span className="text-slate-500 block">Department</span><strong className="text-[#0B1633]">{selectedTutor.department || '—'}</strong></div>
-                    <div><span className="text-slate-500 block">Running Year</span><strong className="text-[#0B1633]">{selectedTutor.runningYear || '—'}</strong></div>
-                    <div><span className="text-slate-500 block">Honours Result</span><strong className="text-[#0B1633]">{selectedTutor.honoursResult || '—'}</strong></div>
-                    <div><span className="text-slate-500 block">HSC</span><strong className="text-[#0B1633]">{[selectedTutor.hscCollege, selectedTutor.hscGroup, selectedTutor.hscResult, selectedTutor.hscPassingYear].filter(Boolean).join(' · ') || '—'}</strong></div>
-                    <div><span className="text-slate-500 block">SSC</span><strong className="text-[#0B1633]">{[selectedTutor.sscSchool, selectedTutor.sscGroup, selectedTutor.sscResult, selectedTutor.sscPassingYear].filter(Boolean).join(' · ') || '—'}</strong></div>
-                    <div><span className="text-slate-500 block">Home District / Religion</span><strong className="text-[#0B1633]">{selectedTutor.homeDistrict || '—'} · {selectedTutor.religion || '—'}</strong></div>
-                    <div className="sm:col-span-2 lg:col-span-3"><span className="text-slate-500 block">Experience</span><strong className="text-[#0B1633]">{selectedTutor.experience || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">Qualification</span><strong className="text-[#063B37]">{selectedTutor.academicQualification || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">Honours</span><strong className="text-[#063B37]">{selectedTutor.honoursDegree || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">University / College</span><strong className="text-[#063B37]">{selectedTutor.university}</strong></div>
+                    <div><span className="text-slate-500 block">Department</span><strong className="text-[#063B37]">{selectedTutor.department || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">Running Year</span><strong className="text-[#063B37]">{selectedTutor.runningYear || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">Honours Result</span><strong className="text-[#063B37]">{selectedTutor.honoursResult || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">HSC</span><strong className="text-[#063B37]">{[selectedTutor.hscCollege, selectedTutor.hscGroup, selectedTutor.hscResult, selectedTutor.hscPassingYear].filter(Boolean).join(' · ') || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">SSC</span><strong className="text-[#063B37]">{[selectedTutor.sscSchool, selectedTutor.sscGroup, selectedTutor.sscResult, selectedTutor.sscPassingYear].filter(Boolean).join(' · ') || '—'}</strong></div>
+                    <div><span className="text-slate-500 block">Home District / Religion</span><strong className="text-[#063B37]">{selectedTutor.homeDistrict || '—'} · {selectedTutor.religion || '—'}</strong></div>
+                    <div className="sm:col-span-2 lg:col-span-3"><span className="text-slate-500 block">Experience</span><strong className="text-[#063B37]">{selectedTutor.experience || '—'}</strong></div>
                   </div>
 
                   <div className="pt-4 border-t border-slate-200">
-                    <p className="text-xs font-bold text-[#0B1633] mb-2">Private Contact &amp; Student ID (Admin Only)</p>
+                    <p className="text-xs font-bold text-[#063B37] mb-2">Private Contact &amp; Student ID (Admin Only)</p>
                     {loadingTutorDetails ? (
                       <p className="text-xs text-slate-500">Loading private contact details...</p>
                     ) : selectedTutorContact ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                        <div><span className="text-slate-500 block">Contact No</span><strong className="font-mono text-[#0B1633]">{selectedTutorContact.phoneNumber}</strong></div>
-                        <div><span className="text-slate-500 block">Email</span><strong className="text-[#0B1633]">{selectedTutorContact.email}</strong></div>
-                        <div><span className="text-slate-500 block">WhatsApp</span><strong className="font-mono text-[#0B1633]">{selectedTutorContact.whatsappNumber || '—'}</strong></div>
-                        <div><span className="text-slate-500 block">Other Contact</span><strong className="text-[#0B1633]">{selectedTutorContact.otherContactInfo || '—'}</strong></div>
-                        <div><span className="text-slate-500 block">Correct Location</span><strong className="text-[#0B1633]">{selectedTutorContact.currentLocation || selectedTutorContact.address || '—'}</strong></div>
-                        <div><span className="text-slate-500 block">Student ID No</span><strong className="font-mono text-[#0B1633]">{selectedTutorContact.studentIdNumber || '—'}</strong></div>
+                        <div><span className="text-slate-500 block">Contact No</span><strong className="font-mono text-[#063B37]">{selectedTutorContact.phoneNumber}</strong></div>
+                        <div><span className="text-slate-500 block">Email</span><strong className="text-[#063B37]">{selectedTutorContact.email}</strong></div>
+                        <div><span className="text-slate-500 block">WhatsApp</span><strong className="font-mono text-[#063B37]">{selectedTutorContact.whatsappNumber || '—'}</strong></div>
+                        <div><span className="text-slate-500 block">Other Contact</span><strong className="text-[#063B37]">{selectedTutorContact.otherContactInfo || '—'}</strong></div>
+                        <div><span className="text-slate-500 block">Correct Location</span><strong className="text-[#063B37]">{selectedTutorContact.currentLocation || selectedTutorContact.address || '—'}</strong></div>
+                        <div><span className="text-slate-500 block">Student ID No</span><strong className="font-mono text-[#063B37]">{selectedTutorContact.studentIdNumber || '—'}</strong></div>
                         {selectedTutorContact.fbLink && (
                           <div className="sm:col-span-2">
                             <span className="text-slate-500 block">FB ID Link</span>
-                            <a href={selectedTutorContact.fbLink} target="_blank" rel="noreferrer" className="text-[#1D4ED8] font-semibold hover:underline break-all">
+                            <a href={selectedTutorContact.fbLink} target="_blank" rel="noreferrer" className="text-[#01796F] font-semibold hover:underline break-all">
                               {selectedTutorContact.fbLink}
                             </a>
                           </div>
@@ -428,7 +428,7 @@ export function AdminSafetyPanel({
                         {selectedIdUrl && (
                           <div>
                             <span className="text-slate-500 block">Student ID Card</span>
-                            <a href={selectedIdUrl} target="_blank" rel="noreferrer" className="text-[#1D4ED8] font-semibold hover:underline">
+                            <a href={selectedIdUrl} target="_blank" rel="noreferrer" className="text-[#01796F] font-semibold hover:underline">
                               Open Uploaded Student ID →
                             </a>
                           </div>
@@ -463,7 +463,7 @@ export function AdminSafetyPanel({
                 onSubmit={handleSaveSettings}
                 className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
               >
-                <h3 className="text-lg font-bold text-[#0B1633]">
+                <h3 className="text-lg font-bold text-[#063B37]">
                   {lang === 'bn'
                     ? 'Configurable কমিশন, রিফান্ড ও গেটওয়ে সেটিংস'
                     : 'Configurable Commission, Refund & Gateway Settings'}
@@ -607,7 +607,7 @@ export function AdminSafetyPanel({
                     onChange={(e) =>
                       setDraftSettings({ ...draftSettings, guardianFeeIsAdditive: e.target.checked })
                     }
-                    className="h-4 w-4 rounded border-slate-300 text-[#1D4ED8]"
+                    className="h-4 w-4 rounded border-slate-300 text-[#01796F]"
                   />
                   <span>
                     {lang === 'bn'
@@ -619,7 +619,7 @@ export function AdminSafetyPanel({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1D4ED8] text-white text-sm font-semibold rounded-lg hover:bg-[#1E40AF] disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-lg hover:bg-[#01635B] disabled:opacity-50"
                 >
                   <Save className="w-4 h-4" />
                   {saving ? 'Saving...' : lang === 'bn' ? 'সেটিংস সংরক্ষণ করুন' : 'Save System Settings'}
@@ -629,7 +629,7 @@ export function AdminSafetyPanel({
               {/* Offline Payment Verification Queue */}
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200">
-                  <h4 className="text-sm font-bold text-[#0B1633]">
+                  <h4 className="text-sm font-bold text-[#063B37]">
                     {lang === 'bn' ? 'অফলাইন পেমেন্ট যাচাই তালিকা' : 'Offline Payment Verification Queue'}
                   </h4>
                 </div>
@@ -693,19 +693,19 @@ export function AdminSafetyPanel({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="bg-white border border-slate-200 rounded-xl p-5">
                   <p className="text-xs text-slate-500">Pending Refund</p>
-                  <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1">
+                  <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1">
                     {pendingRefundCount}
                   </p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-5">
                   <p className="text-xs text-slate-500">Approved / Refunded</p>
-                  <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1">
+                  <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1">
                     {approvedRefundCount}
                   </p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-5">
                   <p className="text-xs text-slate-500">Total Refund Amount</p>
-                  <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1">
+                  <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1">
                     {totalRefundAmount.toLocaleString()} BDT
                   </p>
                 </div>
@@ -713,7 +713,7 @@ export function AdminSafetyPanel({
 
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200">
-                  <h4 className="text-sm font-bold text-[#0B1633]">
+                  <h4 className="text-sm font-bold text-[#063B37]">
                     {lang === 'bn' ? 'রিফান্ড অনুমোদন ও ওয়ালেট সমন্বয়' : 'Refund Requests Queue'}
                   </h4>
                 </div>
@@ -779,7 +779,7 @@ export function AdminSafetyPanel({
           {subTab === 'complaint_management' && (
             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200">
-                <h4 className="text-sm font-bold text-[#0B1633]">Complaint Management</h4>
+                <h4 className="text-sm font-bold text-[#063B37]">Complaint Management</h4>
               </div>
               {complaints.length === 0 ? (
                 <div className="px-6 py-8 text-center text-sm text-slate-500">
@@ -841,7 +841,7 @@ export function AdminSafetyPanel({
           {subTab === 'emergency_reports' && (
             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200">
-                <h4 className="text-sm font-bold text-[#0B1633]">Emergency Reports</h4>
+                <h4 className="text-sm font-bold text-[#063B37]">Emergency Reports</h4>
               </div>
               {emergencies.length === 0 ? (
                 <div className="px-6 py-8 text-center text-sm text-slate-500">
@@ -909,7 +909,7 @@ export function AdminSafetyPanel({
                 }}
                 className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
               >
-                <h4 className="text-sm font-bold text-[#0B1633]">Apply Account Warning / Suspension / Restore</h4>
+                <h4 className="text-sm font-bold text-[#063B37]">Apply Account Warning / Suspension / Restore</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <input
                     type="text"
@@ -944,7 +944,7 @@ export function AdminSafetyPanel({
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#0B1633] text-white text-xs font-semibold rounded-lg hover:bg-[#122147]"
+                  className="px-4 py-2 bg-[#063B37] text-white text-xs font-semibold rounded-lg hover:bg-[#094C47]"
                 >
                   Apply &amp; Audit Log
                 </button>
@@ -952,7 +952,7 @@ export function AdminSafetyPanel({
 
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200">
-                  <h4 className="text-sm font-bold text-[#0B1633]">Suspended &amp; Restricted Accounts</h4>
+                  <h4 className="text-sm font-bold text-[#063B37]">Suspended &amp; Restricted Accounts</h4>
                 </div>
                 {restrictions.length === 0 ? (
                   <div className="px-6 py-8 text-center text-sm text-slate-500">
@@ -964,7 +964,7 @@ export function AdminSafetyPanel({
                   <div className="divide-y divide-slate-100">
                     {restrictions.map((r) => (
                       <div key={r.restrictionId} className="p-5 text-sm">
-                        <p className="font-mono text-xs font-semibold text-[#0B1633]">
+                        <p className="font-mono text-xs font-semibold text-[#063B37]">
                           {r.targetUserId} · {r.actionType}
                         </p>
                         <p className="text-slate-600 mt-1">{r.reason}</p>
@@ -979,7 +979,7 @@ export function AdminSafetyPanel({
           {subTab === 'contact_approvals' && (
             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200">
-                <h4 className="text-sm font-bold text-[#0B1633]">Contact Approval Management</h4>
+                <h4 className="text-sm font-bold text-[#063B37]">Contact Approval Management</h4>
               </div>
               {contactApprovals.length === 0 ? (
                 <div className="px-6 py-8 text-center text-sm text-slate-500">
@@ -1023,7 +1023,7 @@ export function AdminSafetyPanel({
           {subTab === 'policy_acceptances' && (
             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200">
-                <h4 className="text-sm font-bold text-[#0B1633]">Policy Acceptance Records (Immutable)</h4>
+                <h4 className="text-sm font-bold text-[#063B37]">Policy Acceptance Records (Immutable)</h4>
               </div>
               {acceptances.length === 0 ? (
                 <div className="px-6 py-8 text-center text-sm text-slate-500">
@@ -1059,7 +1059,7 @@ export function AdminSafetyPanel({
           {subTab === 'financial_audit_logs' && (
             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200">
-                <h4 className="text-sm font-bold text-[#0B1633]">Financial & Admin Audit Logs (Immutable)</h4>
+                <h4 className="text-sm font-bold text-[#063B37]">Financial & Admin Audit Logs (Immutable)</h4>
               </div>
               {auditLogs.length === 0 ? (
                 <div className="px-6 py-8 text-center text-sm text-slate-500">
@@ -1069,7 +1069,7 @@ export function AdminSafetyPanel({
                 <div className="divide-y divide-slate-100">
                   {auditLogs.map((l) => (
                     <div key={l.logId} className="p-4 text-xs">
-                      <p className="font-mono font-semibold text-[#0B1633]">
+                      <p className="font-mono font-semibold text-[#063B37]">
                         {l.action} · {l.entityType}/{l.entityId}
                       </p>
                       <p className="text-slate-600 mt-1">{l.summary}</p>
@@ -1082,15 +1082,15 @@ export function AdminSafetyPanel({
 
           {subTab === 'policy_versions' && (
             <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-              <h4 className="text-lg font-bold text-[#0B1633]">Policy Version Management</h4>
+              <h4 className="text-lg font-bold text-[#063B37]">Policy Version Management</h4>
               <p className="text-sm text-slate-600">
                 {lang === 'bn'
                   ? 'নীতিমালায় গুরুত্বপূর্ণ পরিবর্তন এলে নতুন Version Publish করা হলে Guardian এবং Tutor-দের পুনরায় সম্মতি নিতে হবে। পুরোনো Acceptance Record কখনো মুছে ফেলা হবে না।'
                   : 'Publishing a new policy version requiring re-acceptance prompts Guardians and Tutors to re-accept while keeping all prior acceptance records permanently archived.'}
               </p>
               <div className="flex items-center gap-3">
-                <span className="text-sm font-semibold text-[#0B1633]">Current Active Version:</span>
-                <span className="font-mono text-sm px-2.5 py-1 bg-blue-50 text-[#1D4ED8] rounded-md border border-blue-200">
+                <span className="text-sm font-semibold text-[#063B37]">Current Active Version:</span>
+                <span className="font-mono text-sm px-2.5 py-1 bg-[#E6F4F2] text-[#01796F] rounded-md border border-[#B2DFDB]">
                   v{settings.activePolicyVersion}
                 </span>
               </div>

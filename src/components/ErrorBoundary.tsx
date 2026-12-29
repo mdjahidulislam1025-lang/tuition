@@ -26,7 +26,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
     }
 
     return (
-      <div className="min-h-screen bg-[#F6F8FC] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#F3F8F7] flex items-center justify-center p-6">
         <div className="max-w-lg w-full bg-white border border-slate-200 rounded-xl p-8">
           <div className="flex items-center gap-3 text-rose-700 mb-4">
             <AlertTriangle className="w-6 h-6 shrink-0" />
@@ -41,7 +41,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#1D4ED8] text-white text-sm font-semibold rounded-lg hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-lg hover:bg-[#01635B] transition-colors whitespace-nowrap"
           >
             <RotateCcw className="w-4 h-4" />
             Reload Application

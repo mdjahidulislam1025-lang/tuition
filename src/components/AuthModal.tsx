@@ -98,14 +98,14 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1633]/65 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#063B37]/65 p-4"
       role="dialog"
       aria-modal="true"
     >
       <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full overflow-hidden shadow-2xl">
-        <div className="px-6 py-4 bg-[#0B1633] text-white flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#063B37] text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-5 h-5 text-blue-300" />
+            <ShieldCheck className="w-5 h-5 text-[#80CBC4]" />
             <h2 className="text-base font-bold">
               {mode === 'signup'
                 ? lang === 'bn'
@@ -131,7 +131,7 @@ export function AuthModal({
             type="button"
             disabled={submitting}
             onClick={handleGoogle}
-            className="w-full h-12 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#0B1633] text-sm font-semibold flex items-center justify-center gap-3 transition-colors shadow-sm disabled:opacity-50"
+            className="w-full h-12 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#063B37] text-sm font-semibold flex items-center justify-center gap-3 transition-colors shadow-sm disabled:opacity-50"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -156,7 +156,7 @@ export function AuthModal({
                 setError(null);
               }}
               className={`py-2 text-xs font-semibold rounded-lg transition-colors ${
-                mode === 'signin' ? 'bg-white text-[#0B1633] shadow-sm' : 'text-slate-600'
+                mode === 'signin' ? 'bg-white text-[#063B37] shadow-sm' : 'text-slate-600'
               }`}
             >
               {lang === 'bn' ? 'সাইন ইন' : 'Sign In'}
@@ -168,7 +168,7 @@ export function AuthModal({
                 setError(null);
               }}
               className={`py-2 text-xs font-semibold rounded-lg transition-colors ${
-                mode === 'signup' ? 'bg-white text-[#0B1633] shadow-sm' : 'text-slate-600'
+                mode === 'signup' ? 'bg-white text-[#063B37] shadow-sm' : 'text-slate-600'
               }`}
             >
               {lang === 'bn' ? 'অ্যাকাউন্ট তৈরি' : 'Create Account'}
@@ -186,7 +186,7 @@ export function AuthModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#3B66F5]"
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
             <div>
@@ -200,7 +200,7 @@ export function AuthModal({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#3B66F5]"
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
 
@@ -210,7 +210,7 @@ export function AuthModal({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full h-11 rounded-xl bg-[#3B66F5] hover:bg-[#2F56DF] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+              className="w-full h-11 rounded-xl bg-[#01796F] hover:bg-[#01635B] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
             >
               {mode === 'signup' ? <UserPlus className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
               <span>

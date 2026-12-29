@@ -204,8 +204,8 @@ export function TuitionMediaApp() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col text-[#0B1633] ${
-        route === 'home' ? 'bg-grid-surface' : 'bg-[#F6F8FC]'
+      className={`min-h-screen flex flex-col text-[#063B37] ${
+        route === 'home' ? 'bg-grid-surface' : 'bg-[#F3F8F7]'
       }`}
     >
       <FirebaseSetupBanner lang={lang} />
@@ -217,9 +217,9 @@ export function TuitionMediaApp() {
           <button
             type="button"
             onClick={() => setRoute('home')}
-            className="text-lg font-extrabold tracking-tight text-[#0B1633] whitespace-nowrap shrink-0 flex items-center gap-2"
+            className="text-lg font-extrabold tracking-tight text-[#063B37] whitespace-nowrap shrink-0 flex items-center gap-2"
           >
-            <ShieldCheck className="w-5 h-5 text-[#1D4ED8]" />
+            <ShieldCheck className="w-5 h-5 text-[#01796F]" />
             <span>Tuition Media</span>
           </button>
 
@@ -234,8 +234,8 @@ export function TuitionMediaApp() {
                   onClick={() => setRoute(link.id)}
                   className={`py-1 whitespace-nowrap shrink-0 border-b-2 transition-colors ${
                     active
-                      ? 'text-[#1D4ED8] border-[#1D4ED8] font-semibold'
-                      : 'border-transparent hover:text-[#0B1633]'
+                      ? 'text-[#01796F] border-[#01796F] font-semibold'
+                      : 'border-transparent hover:text-[#063B37]'
                   }`}
                 >
                   {lang === 'bn' ? link.bn : link.en}
@@ -250,7 +250,7 @@ export function TuitionMediaApp() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B1633] rounded-lg hover:bg-[#122147] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#063B37] rounded-lg hover:bg-[#094C47] transition-colors whitespace-nowrap shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 {lang === 'bn' ? 'লগআউট' : 'Sign Out'}
@@ -259,7 +259,7 @@ export function TuitionMediaApp() {
               <button
                 type="button"
                 onClick={() => openAuthModal('signin')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] rounded-lg hover:bg-[#1E40AF] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#01796F] rounded-lg hover:bg-[#01635B] transition-colors whitespace-nowrap shrink-0"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 {lang === 'bn' ? 'সাইন ইন' : 'Sign In'}
@@ -289,7 +289,7 @@ export function TuitionMediaApp() {
                   setMobileMenuOpen(false);
                 }}
                 className={`block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium ${
-                  route === link.id ? 'bg-blue-50 text-[#1D4ED8]' : 'text-slate-700 hover:bg-slate-50'
+                  route === link.id ? 'bg-[#E6F4F2] text-[#01796F]' : 'text-slate-700 hover:bg-slate-50'
                 }`}
               >
                 {lang === 'bn' ? link.bn : link.en}
@@ -310,7 +310,7 @@ export function TuitionMediaApp() {
                 type="button"
                 onClick={() => setLang('bn')}
                 className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
-                  lang === 'bn' ? 'bg-white text-[#0B1633] shadow-sm' : 'text-slate-600 hover:text-[#0B1633]'
+                  lang === 'bn' ? 'bg-white text-[#063B37] shadow-sm' : 'text-slate-600 hover:text-[#063B37]'
                 }`}
               >
                 বাংলা
@@ -319,7 +319,7 @@ export function TuitionMediaApp() {
                 type="button"
                 onClick={() => setLang('en')}
                 className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
-                  lang === 'en' ? 'bg-white text-[#0B1633] shadow-sm' : 'text-slate-600 hover:text-[#0B1633]'
+                  lang === 'en' ? 'bg-white text-[#063B37] shadow-sm' : 'text-slate-600 hover:text-[#063B37]'
                 }`}
               >
                 English
@@ -435,16 +435,16 @@ export function TuitionMediaApp() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <p>© {new Date().getFullYear()} Tuition Media Bangladesh. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-4">
-            <button type="button" onClick={() => openPolicy('terms')} className="hover:text-[#0B1633]">
+            <button type="button" onClick={() => openPolicy('terms')} className="hover:text-[#063B37]">
               Terms
             </button>
-            <button type="button" onClick={() => openPolicy('privacy')} className="hover:text-[#0B1633]">
+            <button type="button" onClick={() => openPolicy('privacy')} className="hover:text-[#063B37]">
               Privacy
             </button>
-            <button type="button" onClick={() => openPolicy('harassment_policy')} className="hover:text-[#0B1633]">
+            <button type="button" onClick={() => openPolicy('harassment_policy')} className="hover:text-[#063B37]">
               Anti-Harassment
             </button>
-            <button type="button" onClick={() => openPolicy('refund_policy')} className="hover:text-[#0B1633]">
+            <button type="button" onClick={() => openPolicy('refund_policy')} className="hover:text-[#063B37]">
               Refund Policy
             </button>
           </div>

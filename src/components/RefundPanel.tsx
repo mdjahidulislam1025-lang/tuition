@@ -93,10 +93,10 @@ export function RefundPanel({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <Wallet className="w-4 h-4 text-[#1D4ED8]" />
+            <Wallet className="w-4 h-4 text-[#01796F]" />
             {lang === 'bn' ? 'টিউটর ওয়ালেট ব্যালেন্স' : 'Tutor Wallet Balance'}
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1.5">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1.5">
             {wallet ? `${wallet.balance.toLocaleString()} BDT` : '—'}
           </p>
           <p className="text-xs text-slate-500 mt-1">
@@ -107,22 +107,22 @@ export function RefundPanel({
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5 md:col-span-2">
-          <p className="text-xs font-semibold text-[#0B1633] mb-2">
+          <p className="text-xs font-semibold text-[#063B37] mb-2">
             {lang === 'bn' ? 'বর্তমান রিফান্ড নীতি (Admin Configurable)' : 'Current Refund Rules (Admin Configurable)'}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-700">
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-              <p className="font-semibold text-[#0B1633]">Case 1: No Payment</p>
+              <p className="font-semibold text-[#063B37]">Case 1: No Payment</p>
               <p className="font-mono tabular-nums mt-0.5">
                 {settings.noPaymentRefundPercent}% · Max {settings.noPaymentDeadlineDays}d
               </p>
             </div>
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-              <p className="font-semibold text-[#0B1633]">Case 2: Partial Payment</p>
+              <p className="font-semibold text-[#063B37]">Case 2: Partial Payment</p>
               <p className="font-mono tabular-nums mt-0.5">{settings.partialPaymentChargePercent}% Charge</p>
             </div>
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-              <p className="font-semibold text-[#0B1633]">Case 3: Full Payment</p>
+              <p className="font-semibold text-[#063B37]">Case 3: Full Payment</p>
               <p className="font-mono tabular-nums mt-0.5">{settings.fullPaymentChargePercent}% Charge</p>
             </div>
           </div>
@@ -136,8 +136,8 @@ export function RefundPanel({
 
       {/* Refund Request Form */}
       <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8">
-        <h3 className="text-lg font-bold text-[#0B1633] flex items-center gap-2 mb-1">
-          <RefreshCcw className="w-5 h-5 text-[#1D4ED8]" />
+        <h3 className="text-lg font-bold text-[#063B37] flex items-center gap-2 mb-1">
+          <RefreshCcw className="w-5 h-5 text-[#01796F]" />
           {lang === 'bn' ? 'টিউশন বাতিল ও রিফান্ড অনুরোধ' : 'Cancellation & Refund Request'}
         </h3>
         <p className="text-sm text-slate-600 mb-6">
@@ -159,7 +159,7 @@ export function RefundPanel({
                 value={tuitionId}
                 onChange={(e) => setTuitionId(e.target.value)}
                 placeholder="tui_..."
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
             <div>
@@ -171,7 +171,7 @@ export function RefundPanel({
                 value={guardianId}
                 onChange={(e) => setGuardianId(e.target.value)}
                 placeholder="uid_..."
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
             <div>
@@ -181,7 +181,7 @@ export function RefundPanel({
               <select
                 value={caseType}
                 onChange={(e) => setCaseType(e.target.value as RefundCaseType)}
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               >
                 <option value="no_payment">
                   {lang === 'bn' ? 'Case 1: অভিভাবক কোনো বেতন দেননি' : 'Case 1: No Payment from Guardian'}
@@ -207,7 +207,7 @@ export function RefundPanel({
               <select
                 value={guardianPaymentStatus}
                 onChange={(e) => setGuardianPaymentStatus(e.target.value as 'none' | 'partial' | 'full')}
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               >
                 <option value="none">{lang === 'bn' ? 'কোনো বেতন পাওয়া যায়নি' : 'None'}</option>
                 <option value="partial">{lang === 'bn' ? 'আংশিক বেতন পাওয়া গেছে' : 'Partial'}</option>
@@ -225,7 +225,7 @@ export function RefundPanel({
                 value={serviceChargePaid}
                 onChange={(e) => setServiceChargePaid(e.target.value)}
                 placeholder="0"
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
           </div>
@@ -240,7 +240,7 @@ export function RefundPanel({
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+              className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#01796F]"
             />
           </div>
 
@@ -253,7 +253,7 @@ export function RefundPanel({
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2.5 bg-[#1D4ED8] text-white text-sm font-semibold rounded-lg hover:bg-[#1E40AF] disabled:opacity-50 transition-colors"
+            className="px-5 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-lg hover:bg-[#01635B] disabled:opacity-50 transition-colors"
           >
             {submitting
               ? lang === 'bn'
@@ -270,7 +270,7 @@ export function RefundPanel({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-200">
-            <h4 className="text-sm font-bold text-[#0B1633]">
+            <h4 className="text-sm font-bold text-[#063B37]">
               {lang === 'bn' ? 'রিফান্ড ইতিহাস' : 'Refund History'}
             </h4>
           </div>
@@ -306,7 +306,7 @@ export function RefundPanel({
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-200">
-            <h4 className="text-sm font-bold text-[#0B1633]">
+            <h4 className="text-sm font-bold text-[#063B37]">
               {lang === 'bn' ? 'ওয়ালেট লেনদেন লেজার' : 'Wallet Ledger'}
             </h4>
           </div>

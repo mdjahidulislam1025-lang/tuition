@@ -104,8 +104,8 @@ export function ComplaintFormPanel({
       <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-slate-200 mb-6">
           <div>
-            <h3 className="text-lg font-bold text-[#0B1633] flex items-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-[#1D4ED8]" />
+            <h3 className="text-lg font-bold text-[#063B37] flex items-center gap-2">
+              <ShieldAlert className="w-5 h-5 text-[#01796F]" />
               {lang === 'bn' ? 'অভিযোগ ও রিপোর্ট জমা দিন' : 'Submit Complaint & Report'}
             </h3>
             <p className="text-sm text-slate-600 mt-1">
@@ -129,7 +129,7 @@ export function ComplaintFormPanel({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ComplaintCategory)}
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               >
                 {Object.entries(COMPLAINT_CATEGORY_LABELS).map(([key, label]) => (
                   <option key={key} value={key}>
@@ -153,7 +153,7 @@ export function ComplaintFormPanel({
                 value={againstUserId}
                 onChange={(e) => setAgainstUserId(e.target.value)}
                 placeholder="uid_..."
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
             <div>
@@ -165,7 +165,7 @@ export function ComplaintFormPanel({
                 value={tuitionId}
                 onChange={(e) => setTuitionId(e.target.value)}
                 placeholder="tui_..."
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
             <div>
@@ -177,7 +177,7 @@ export function ComplaintFormPanel({
                 value={transactionId}
                 onChange={(e) => setTransactionId(e.target.value)}
                 placeholder="TRX..."
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
             <div>
@@ -189,7 +189,7 @@ export function ComplaintFormPanel({
                 required
                 value={incidentDate}
                 onChange={(e) => setIncidentDate(e.target.value)}
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
             <div>
@@ -200,7 +200,7 @@ export function ComplaintFormPanel({
                 type="time"
                 value={incidentTime}
                 onChange={(e) => setIncidentTime(e.target.value)}
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
           </div>
@@ -220,13 +220,13 @@ export function ComplaintFormPanel({
                   ? 'ঘটনার সম্পূর্ণ বিবরণ, আচরণ এবং প্রাসঙ্গিক তথ্য লিখুন...'
                   : 'Provide a clear factual account of what occurred...'
               }
-              className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+              className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#01796F]"
             />
           </div>
 
           <div className="pt-2">
             <p className="text-xs font-semibold text-slate-700 mb-3 flex items-center gap-1.5">
-              <FileUp className="w-4 h-4 text-[#1D4ED8]" />
+              <FileUp className="w-4 h-4 text-[#01796F]" />
               {lang === 'bn'
                 ? 'প্রমাণ আপলোড করুন (JPG, PNG, WEBP বা PDF, সর্বোচ্চ ১০MB)'
                 : 'Upload Supporting Evidence (JPG, PNG, WEBP, PDF — max 10MB)'}
@@ -240,7 +240,7 @@ export function ComplaintFormPanel({
               ].map((slot) => (
                 <label
                   key={slot.label}
-                  className="flex flex-col gap-1.5 p-3 border border-dashed border-slate-300 rounded-lg bg-slate-50/70 hover:border-[#1D4ED8] cursor-pointer transition-colors"
+                  className="flex flex-col gap-1.5 p-3 border border-dashed border-slate-300 rounded-lg bg-slate-50/70 hover:border-[#01796F] cursor-pointer transition-colors"
                 >
                   <span className="text-xs font-semibold text-slate-700">{slot.label}</span>
                   <input
@@ -266,7 +266,7 @@ export function ComplaintFormPanel({
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2.5 bg-[#1D4ED8] text-white text-sm font-semibold rounded-lg hover:bg-[#1E40AF] disabled:opacity-50 transition-colors"
+            className="px-5 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-lg hover:bg-[#01635B] disabled:opacity-50 transition-colors"
           >
             {submitting
               ? lang === 'bn'
@@ -282,7 +282,7 @@ export function ComplaintFormPanel({
       {/* Complaint History Table */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200">
-          <h4 className="text-sm font-bold text-[#0B1633]">
+          <h4 className="text-sm font-bold text-[#063B37]">
             {lang === 'bn' ? 'আমার জমা দেওয়া অভিযোগসমূহ' : 'My Submitted Complaints'}
           </h4>
         </div>

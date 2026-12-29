@@ -104,8 +104,8 @@ export function ContactPrivacyPanel({
       <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8">
         <div className="flex items-start justify-between gap-4 pb-5 border-b border-slate-200 mb-6">
           <div>
-            <h3 className="text-lg font-bold text-[#0B1633] flex items-center gap-2">
-              <PhoneOff className="w-5 h-5 text-[#1D4ED8]" />
+            <h3 className="text-lg font-bold text-[#063B37] flex items-center gap-2">
+              <PhoneOff className="w-5 h-5 text-[#01796F]" />
               {lang === 'bn'
                 ? 'ফোন নম্বর গোপনীয়তা ও Admin অনুমোদন'
                 : 'Phone Number Privacy & Admin Approval'}
@@ -131,7 +131,7 @@ export function ContactPrivacyPanel({
               value={tuitionId}
               onChange={(e) => setTuitionId(e.target.value)}
               placeholder="tui_..."
-              className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+              className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#01796F]"
             />
           </div>
           <div>
@@ -151,12 +151,12 @@ export function ContactPrivacyPanel({
               value={counterpartyId}
               onChange={(e) => setCounterpartyId(e.target.value)}
               placeholder="uid_..."
-              className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+              className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#01796F]"
             />
           </div>
           <button
             type="submit"
-            className="px-4 py-2.5 bg-[#1D4ED8] text-white text-sm font-semibold rounded-lg hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+            className="px-4 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-lg hover:bg-[#01635B] transition-colors whitespace-nowrap"
           >
             {lang === 'bn' ? 'নম্বর শেয়ার সম্মতি অনুরোধ' : 'Request Contact Consent'}
           </button>
@@ -171,8 +171,8 @@ export function ContactPrivacyPanel({
 
       {/* Messaging Privacy Guard Check */}
       <div className="bg-white border border-slate-200 rounded-xl p-6">
-        <h4 className="text-sm font-bold text-[#0B1633] flex items-center gap-2 mb-2">
-          <MessageSquareLock className="w-4 h-4 text-[#1D4ED8]" />
+        <h4 className="text-sm font-bold text-[#063B37] flex items-center gap-2 mb-2">
+          <MessageSquareLock className="w-4 h-4 text-[#01796F]" />
           {lang === 'bn'
             ? 'ইন-প্ল্যাটফর্ম মেসেজিং (নম্বর লিক প্রোটেকশন)'
             : 'In-Platform Messaging Privacy Filter'}
@@ -189,7 +189,7 @@ export function ContactPrivacyPanel({
           placeholder={
             lang === 'bn' ? 'এখানে একটি বার্তা লিখে গোপনীয়তা ফিল্টার যাচাই করুন...' : 'Type a message draft to test phone-number leak detection...'
           }
-          className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+          className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#01796F]"
         />
         {leakDetected && (
           <p className="text-xs font-semibold text-rose-700 mt-2">
@@ -203,7 +203,7 @@ export function ContactPrivacyPanel({
       {/* Approval Status Table */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200">
-          <h4 className="text-sm font-bold text-[#0B1633]">
+          <h4 className="text-sm font-bold text-[#063B37]">
             {lang === 'bn' ? 'যোগাযোগ অনুমোদন তালিকা' : 'Contact Approval Requests'}
           </h4>
         </div>
@@ -244,7 +244,7 @@ export function ContactPrivacyPanel({
                             <button
                               type="button"
                               onClick={() => handleReveal(a.approvalId)}
-                              className="px-3 py-1.5 text-xs font-semibold text-white bg-[#1D4ED8] rounded-md hover:bg-[#1E40AF]"
+                              className="px-3 py-1.5 text-xs font-semibold text-white bg-[#01796F] rounded-md hover:bg-[#01635B]"
                             >
                               {lang === 'bn' ? 'নম্বর দেখুন' : 'View Phone'}
                             </button>
@@ -253,7 +253,7 @@ export function ContactPrivacyPanel({
                           <button
                             type="button"
                             onClick={() => handleConsent(a)}
-                            className="px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] border border-[#1D4ED8] rounded-md hover:bg-blue-50"
+                            className="px-3 py-1.5 text-xs font-semibold text-[#01796F] border border-[#01796F] rounded-md hover:bg-[#E6F4F2]"
                           >
                             {lang === 'bn' ? 'সম্মতি দিন' : 'Give Consent'}
                           </button>

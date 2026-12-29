@@ -355,13 +355,13 @@ export const COMPLAINT_CATEGORY_LABELS: Record<string, { bn: string; en: string 
 };
 
 export const STATUS_LABELS: Record<string, { bn: string; en: string; tone: string }> = {
-  submitted: { bn: 'জমা দেওয়া হয়েছে', en: 'Submitted', tone: 'bg-blue-50 text-blue-800 border-blue-200' },
+  submitted: { bn: 'জমা দেওয়া হয়েছে', en: 'Submitted', tone: 'bg-[#E6F4F2] text-[#015D55] border-[#B2DFDB]' },
   under_review: { bn: 'পর্যালোচনাধীন', en: 'Under Review', tone: 'bg-amber-50 text-amber-800 border-amber-200' },
   need_more_information: { bn: 'আরও তথ্য প্রয়োজন', en: 'Need More Info', tone: 'bg-orange-50 text-orange-800 border-orange-200' },
-  investigation: { bn: 'তদন্তাধীন', en: 'Investigation', tone: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
+  investigation: { bn: 'তদন্তাধীন', en: 'Investigation', tone: 'bg-[#E6F4F2] text-[#015D55] border-[#B2DFDB]' },
   resolved: { bn: 'সমাধান হয়েছে', en: 'Resolved', tone: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
   rejected: { bn: 'বাতিল / প্রত্যাখ্যাত', en: 'Rejected', tone: 'bg-rose-50 text-rose-800 border-rose-200' },
-  refund_requested: { bn: 'রিফান্ড অনুরোধকৃত', en: 'Refund Requested', tone: 'bg-blue-50 text-blue-800 border-blue-200' },
+  refund_requested: { bn: 'রিফান্ড অনুরোধকৃত', en: 'Refund Requested', tone: 'bg-[#E6F4F2] text-[#015D55] border-[#B2DFDB]' },
   approved: { bn: 'অনুমোদিত', en: 'Approved', tone: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
   refunded_to_wallet: { bn: 'ওয়ালেটে জমা হয়েছে', en: 'Refunded to Wallet', tone: 'bg-emerald-50 text-emerald-900 border-emerald-300' },
   pending_verification: { bn: 'Admin যাচাই বাকি', en: 'Pending Verification', tone: 'bg-amber-50 text-amber-800 border-amber-200' },
@@ -378,5 +378,5 @@ export const STATUS_LABELS: Record<string, { bn: string; en: string; tone: strin
   paused_safety: { bn: 'নিরাপত্তা কারণে স্থগিত', en: 'Paused (Safety)', tone: 'bg-rose-50 text-rose-800 border-rose-200' },
   cancellation_requested: { bn: 'বাতিল অনুরোধকৃত', en: 'Cancellation Requested', tone: 'bg-amber-50 text-amber-800 border-amber-200' },
   cancelled: { bn: 'বাতিলকৃত', en: 'Cancelled', tone: 'bg-slate-100 text-slate-700 border-slate-300' },
-  completed: { bn: 'সম্পন্ন', en: 'Completed', tone: 'bg-blue-50 text-blue-800 border-blue-200' },
+  completed: { bn: 'সম্পন্ন', en: 'Completed', tone: 'bg-[#E6F4F2] text-[#015D55] border-[#B2DFDB]' },
 };

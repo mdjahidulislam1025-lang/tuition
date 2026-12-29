@@ -75,7 +75,7 @@ export function EmergencyHelpModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1633]/60 p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#063B37]/60 p-4" role="dialog" aria-modal="true">
       <div className="bg-white border border-slate-200 rounded-xl max-w-xl w-full max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between px-6 py-4 bg-rose-700 text-white">
           <div className="flex items-center gap-2.5">

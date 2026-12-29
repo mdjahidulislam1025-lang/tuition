@@ -89,7 +89,7 @@ export function PaymentPanel({
           <p className="text-xs font-medium text-slate-500">
             {lang === 'bn' ? 'টিউটর মিডিয়া ফি (১ম মাস)' : 'Tutor Media Fee (1st Month)'}
           </p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1">
             {settings.tutorMediaFeePercent}%
           </p>
           <p className="text-xs text-slate-600 mt-1.5">
@@ -100,7 +100,7 @@ export function PaymentPanel({
           <p className="text-xs font-medium text-slate-500">
             {lang === 'bn' ? 'অভিভাবক সার্ভিস ফি (১ম মাস)' : 'Guardian Service Fee (1st Month)'}
           </p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1">
             {settings.guardianServiceFeePercent}%
           </p>
           <p className="text-xs text-slate-600 mt-1.5">
@@ -135,8 +135,8 @@ export function PaymentPanel({
       <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 border-b border-slate-200 mb-6">
           <div>
-            <h3 className="text-lg font-bold text-[#0B1633] flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-[#1D4ED8]" />
+            <h3 className="text-lg font-bold text-[#063B37] flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-[#01796F]" />
               {lang === 'bn'
                 ? 'ডিরেক্ট অফলাইন পেমেন্ট জমা দিন'
                 : 'Submit Direct Offline Payment Proof'}
@@ -162,7 +162,7 @@ export function PaymentPanel({
                 value={tuitionId}
                 onChange={(e) => setTuitionId(e.target.value)}
                 placeholder="tui_..."
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
             <div>
@@ -174,7 +174,7 @@ export function PaymentPanel({
                 onChange={(e) =>
                   setFeeType(e.target.value as 'tutor_media_fee' | 'guardian_service_fee' | 'monthly_salary')
                 }
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               >
                 <option value="tutor_media_fee">
                   {lang === 'bn' ? 'Tutor Media Fee (৪০%)' : 'Tutor Media Fee (40%)'}
@@ -198,7 +198,7 @@ export function PaymentPanel({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0"
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
             <div>
@@ -212,7 +212,7 @@ export function PaymentPanel({
                 value={transactionId}
                 onChange={(e) => setTransactionId(e.target.value)}
                 placeholder="TRX..."
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
           </div>
@@ -227,15 +227,15 @@ export function PaymentPanel({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={lang === 'bn' ? 'পেমেন্ট মাধ্যম ও সময়' : 'Payment channel and note'}
-                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#01796F]"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 {lang === 'bn' ? 'পেমেন্ট রসিদ আপলোড' : 'Upload Payment Receipt'}
               </label>
-              <label className="flex items-center gap-2.5 px-3 py-2.5 border border-dashed border-slate-300 rounded-lg bg-slate-50 cursor-pointer hover:border-[#1D4ED8] transition-colors text-xs text-slate-600">
-                <UploadCloud className="w-4 h-4 text-[#1D4ED8] shrink-0" />
+              <label className="flex items-center gap-2.5 px-3 py-2.5 border border-dashed border-slate-300 rounded-lg bg-slate-50 cursor-pointer hover:border-[#01796F] transition-colors text-xs text-slate-600">
+                <UploadCloud className="w-4 h-4 text-[#01796F] shrink-0" />
                 <span className="truncate">
                   {receiptFile ? receiptFile.name : lang === 'bn' ? 'JPG/PNG/PDF নির্বাচন করুন' : 'Select JPG/PNG/PDF'}
                 </span>
@@ -258,7 +258,7 @@ export function PaymentPanel({
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2.5 bg-[#1D4ED8] text-white text-sm font-semibold rounded-lg hover:bg-[#1E40AF] disabled:opacity-50 transition-colors"
+            className="px-5 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-lg hover:bg-[#01635B] disabled:opacity-50 transition-colors"
           >
             {submitting
               ? lang === 'bn'
@@ -274,8 +274,8 @@ export function PaymentPanel({
       {/* Payment History */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
-          <ReceiptText className="w-4 h-4 text-[#1D4ED8]" />
-          <h4 className="text-sm font-bold text-[#0B1633]">
+          <ReceiptText className="w-4 h-4 text-[#01796F]" />
+          <h4 className="text-sm font-bold text-[#063B37]">
             {lang === 'bn' ? 'পেমেন্ট ইতিহাস' : 'Payment History'}
           </h4>
         </div>
@@ -299,7 +299,7 @@ export function PaymentPanel({
                   <tr key={p.paymentId} className="hover:bg-slate-50/70">
                     <td className="px-5 py-3 font-mono text-xs text-slate-700">{p.transactionId}</td>
                     <td className="px-5 py-3 text-slate-700">{p.feeType.replace(/_/g, ' ')}</td>
-                    <td className="px-5 py-3 text-right font-mono tabular-nums font-medium text-[#0B1633]">
+                    <td className="px-5 py-3 text-right font-mono tabular-nums font-medium text-[#063B37]">
                       {p.amount.toLocaleString()} BDT
                     </td>
                     <td className="px-5 py-3">

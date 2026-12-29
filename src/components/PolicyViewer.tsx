@@ -84,8 +84,8 @@ export function PolicyViewer({
       {/* Left Directory Navigation */}
       <aside className="lg:col-span-4 xl:col-span-3 bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200">
-          <h3 className="text-sm font-semibold text-[#0B1633] flex items-center gap-2">
-            <FileText className="w-4 h-4 text-[#1D4ED8]" />
+          <h3 className="text-sm font-semibold text-[#063B37] flex items-center gap-2">
+            <FileText className="w-4 h-4 text-[#01796F]" />
             {lang === 'bn' ? 'নীতিমালা সূচি' : 'Policy Directory'}
           </h3>
         </div>
@@ -103,7 +103,7 @@ export function PolicyViewer({
                 }}
                 className={`w-full text-left px-5 py-3.5 transition-colors flex flex-col gap-0.5 ${
                   active
-                    ? 'bg-blue-50 text-[#1D4ED8]'
+                    ? 'bg-[#E6F4F2] text-[#01796F]'
                     : 'bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
@@ -131,13 +131,13 @@ export function PolicyViewer({
             {policy.policyKey === 'tutor_code_of_conduct' && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#1D4ED8] font-medium">
+                <span className="text-[#01796F] font-medium">
                   {lang === 'bn' ? 'টিউটর নিবন্ধনে বাধ্যতামূলক' : 'Mandatory for Tutor Registration'}
                 </span>
               </>
             )}
           </div>
-          <h2 className="text-2xl sm:text-3xl font-bold text-[#0B1633] tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-bold text-[#063B37] tracking-tight">
             {lang === 'bn' ? policy.titleBn : policy.titleEn}
           </h2>
           <p className="mt-2.5 text-sm sm:text-base text-slate-600 max-w-3xl leading-relaxed">
@@ -148,13 +148,13 @@ export function PolicyViewer({
         <div className="px-6 sm:px-8 py-8 space-y-8">
           {policy.sections.map((section, idx) => (
             <section key={idx} className="space-y-3">
-              <h3 className="text-lg font-bold text-[#0B1633]">
+              <h3 className="text-lg font-bold text-[#063B37]">
                 {lang === 'bn' ? section.headingBn : section.headingEn}
               </h3>
               <ul className="space-y-2.5 text-sm sm:text-[15px] text-slate-700 leading-relaxed max-w-[75ch]">
                 {(lang === 'bn' ? section.pointsBn : section.pointsEn).map((pt, pIdx) => (
                   <li key={pIdx} className="flex items-start gap-2.5">
-                    <ShieldCheck className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-1" />
+                    <ShieldCheck className="w-4 h-4 text-[#01796F] shrink-0 mt-1" />
                     <span>{pt}</span>
                   </li>
                 ))}
@@ -164,7 +164,7 @@ export function PolicyViewer({
 
           {/* Acceptance Box */}
           <div className="pt-6 border-t border-slate-200 space-y-4">
-            <h4 className="text-sm font-semibold text-[#0B1633]">
+            <h4 className="text-sm font-semibold text-[#063B37]">
               {lang === 'bn' ? 'অপরিবর্তনীয় সম্মতি রেকর্ড (Policy Acceptance)' : 'Immutable Policy Acceptance'}
             </h4>
             <label className="flex items-start gap-3 text-sm text-slate-700 cursor-pointer">
@@ -172,7 +172,7 @@ export function PolicyViewer({
                 type="checkbox"
                 checked={checked}
                 onChange={(e) => setChecked(e.target.checked)}
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-[#1D4ED8] focus:ring-[#1D4ED8]"
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-[#01796F] focus:ring-[#01796F]"
               />
               <span>
                 {lang === 'bn'
@@ -186,7 +186,7 @@ export function PolicyViewer({
                 type="button"
                 disabled={!checked || submitting}
                 onClick={handleAccept}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1D4ED8] text-white text-sm font-semibold rounded-lg hover:bg-[#1E40AF] disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-lg hover:bg-[#01635B] disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {submitting

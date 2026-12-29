@@ -95,8 +95,8 @@ export function RoleDashboard({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Sidebar */}
       <aside className="lg:col-span-3 bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 bg-[#0B1633] text-white">
-          <p className="text-xs text-blue-200">
+        <div className="px-5 py-4 bg-[#063B37] text-white">
+          <p className="text-xs text-[#B2DFDB]">
             {role === 'tutor'
               ? lang === 'bn'
                 ? 'টিউটর ওয়ার্কস্পেস'
@@ -120,7 +120,7 @@ export function RoleDashboard({
                 type="button"
                 onClick={() => setSection(item.id)}
                 className={`w-full flex items-center gap-2.5 px-5 py-3 text-sm font-medium text-left transition-colors ${
-                  active ? 'bg-blue-50 text-[#1D4ED8]' : 'text-slate-700 hover:bg-slate-50'
+                  active ? 'bg-[#E6F4F2] text-[#01796F]' : 'text-slate-700 hover:bg-slate-50'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -151,7 +151,7 @@ export function RoleDashboard({
                 <p className="text-xs text-slate-500">
                   {lang === 'bn' ? 'সক্রিয় টিউশন' : 'Active Tuitions'}
                 </p>
-                <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1">
+                <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1">
                   {tuitions.length}
                 </p>
               </div>
@@ -159,7 +159,7 @@ export function RoleDashboard({
                 <p className="text-xs text-slate-500">
                   {lang === 'bn' ? 'পেমেন্ট রেকর্ড' : 'Payment Records'}
                 </p>
-                <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1">
+                <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1">
                   {payments.length}
                 </p>
               </div>
@@ -167,16 +167,16 @@ export function RoleDashboard({
                 <p className="text-xs text-slate-500">
                   {lang === 'bn' ? 'চলমান অভিযোগ' : 'Submitted Complaints'}
                 </p>
-                <p className="text-2xl font-bold font-mono tabular-nums text-[#0B1633] mt-1">
+                <p className="text-2xl font-bold font-mono tabular-nums text-[#063B37] mt-1">
                   {complaints.length}
                 </p>
               </div>
             </div>
 
             {role === 'tutor' && (
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 flex items-start gap-3">
-                <ShieldCheck className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" />
-                <div className="text-sm text-[#0B1633] space-y-1">
+              <div className="bg-[#E6F4F2] border border-[#B2DFDB] rounded-xl p-5 flex items-start gap-3">
+                <ShieldCheck className="w-5 h-5 text-[#01796F] shrink-0 mt-0.5" />
+                <div className="text-sm text-[#063B37] space-y-1">
                   <p className="font-semibold">
                     {lang === 'bn'
                       ? 'মহিলা ও সকল টিউটরের নিরাপত্তা পরামর্শ'
@@ -193,7 +193,7 @@ export function RoleDashboard({
 
             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200">
-                <h3 className="text-sm font-bold text-[#0B1633]">
+                <h3 className="text-sm font-bold text-[#063B37]">
                   {lang === 'bn' ? 'টিউশন ও বেতন তালিকা' : 'Active Tuition Schedule & Salary Tracking'}
                 </h3>
               </div>
@@ -218,7 +218,7 @@ export function RoleDashboard({
                     <tbody className="divide-y divide-slate-100">
                       {tuitions.map((t) => (
                         <tr key={t.tuitionId}>
-                          <td className="px-5 py-3 font-medium text-[#0B1633]">{t.title}</td>
+                          <td className="px-5 py-3 font-medium text-[#063B37]">{t.title}</td>
                           <td className="px-5 py-3 text-right font-mono tabular-nums">
                             {t.monthlyTuitionSalary.toLocaleString()} BDT
                           </td>
@@ -301,7 +301,7 @@ export function RoleDashboard({
         {section === 'notifications' && (
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-[#0B1633]">
+              <h3 className="text-sm font-bold text-[#063B37]">
                 {lang === 'bn' ? 'নোটিফিকেশন কেন্দ্র' : 'Notification Center'}
               </h3>
             </div>
@@ -313,7 +313,7 @@ export function RoleDashboard({
               <div className="divide-y divide-slate-100">
                 {notifications.map((n) => (
                   <div key={n.notificationId} className="p-5">
-                    <p className="text-sm font-semibold text-[#0B1633]">{n.title}</p>
+                    <p className="text-sm font-semibold text-[#063B37]">{n.title}</p>
                     <p className="text-xs text-slate-600 mt-1">{n.body}</p>
                   </div>
                 ))}

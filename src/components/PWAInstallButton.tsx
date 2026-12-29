@@ -14,7 +14,7 @@ export function PWAInstallButton({ lang }: { lang: Language }) {
       <button
         type="button"
         onClick={install}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B1633] text-white text-xs font-semibold hover:bg-[#122147] transition-colors whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#063B37] text-white text-xs font-semibold hover:bg-[#094C47] transition-colors whitespace-nowrap shrink-0"
       >
         <Download className="w-3.5 h-3.5" />
         {lang === 'bn' ? 'অ্যাপ ইনস্টল' : 'Install App'}
@@ -35,9 +35,9 @@ export function PWAInstallButton({ lang }: { lang: Language }) {
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1633]/60 p-4" role="dialog" aria-modal="true">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#063B37]/60 p-4" role="dialog" aria-modal="true">
             <div className="bg-white rounded-xl p-6 max-w-sm w-full border border-slate-200 space-y-3">
-              <h3 className="text-base font-bold text-[#0B1633]">
+              <h3 className="text-base font-bold text-[#063B37]">
                 {lang === 'bn' ? 'iPhone / iPad-এ ইনস্টল করুন' : 'Install on iPhone / iPad'}
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
@@ -48,7 +48,7 @@ export function PWAInstallButton({ lang }: { lang: Language }) {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="w-full py-2 rounded-lg bg-[#1D4ED8] text-white text-sm font-semibold"
+                className="w-full py-2 rounded-lg bg-[#01796F] text-white text-sm font-semibold"
               >
                 {lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
               </button>

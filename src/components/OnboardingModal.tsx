@@ -345,19 +345,19 @@ export function OnboardingModal({
   ];
 
   const inputClass =
-    'w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25 focus:border-[#1D4ED8] bg-white';
+    'w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#01796F]/25 focus:border-[#01796F] bg-white';
   const labelClass = 'block text-xs font-semibold text-slate-700 mb-1';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1633]/65 p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#063B37]/65 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
     >
       <div className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="px-5 py-4 bg-[#0B1633] text-white flex items-center gap-3 shrink-0">
-          <ShieldCheck className="w-6 h-6 text-blue-300 shrink-0" />
+        <div className="px-5 py-4 bg-[#063B37] text-white flex items-center gap-3 shrink-0">
+          <ShieldCheck className="w-6 h-6 text-[#80CBC4] shrink-0" />
           <div className="min-w-0">
             <h2 className="text-base font-bold leading-tight">
               {role === 'tutor'
@@ -368,7 +368,7 @@ export function OnboardingModal({
                   ? 'অভিভাবক নিবন্ধন ও নীতিমালা সম্মতি'
                   : 'Guardian Registration & Policy Acceptance'}
             </h2>
-            <p className="text-[11px] text-blue-200 mt-0.5 flex items-center gap-1">
+            <p className="text-[11px] text-[#B2DFDB] mt-0.5 flex items-center gap-1">
               <Lock className="w-3 h-3 shrink-0" />
               {lang === 'bn'
                 ? 'ফোন, WhatsApp, Email, FB ও Student ID কঠোরভাবে গোপন থাকবে।'
@@ -390,7 +390,7 @@ export function OnboardingModal({
                   onClick={() => setRole('guardian')}
                   className={`px-4 py-2.5 rounded-xl border text-sm font-semibold transition-colors ${
                     role === 'guardian'
-                      ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                      ? 'border-[#01796F] bg-[#E6F4F2] text-[#01796F]'
                       : 'border-slate-300 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -401,7 +401,7 @@ export function OnboardingModal({
                   onClick={() => setRole('tutor')}
                   className={`px-4 py-2.5 rounded-xl border text-sm font-semibold transition-colors ${
                     role === 'tutor'
-                      ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                      ? 'border-[#01796F] bg-[#E6F4F2] text-[#01796F]'
                       : 'border-slate-300 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -466,7 +466,7 @@ export function OnboardingModal({
                     type="checkbox"
                     checked={policiesAccepted}
                     onChange={(e) => setPoliciesAccepted(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#1D4ED8]"
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#01796F]"
                   />
                   <span>
                     {lang === 'bn'
@@ -491,7 +491,7 @@ export function OnboardingModal({
                         onClick={() => setTutorStep(s.id)}
                         className={`flex flex-col sm:flex-row items-center justify-center gap-1 px-2 py-2 rounded-xl border text-[11px] font-semibold transition-colors ${
                           active
-                            ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                            ? 'bg-[#01796F] border-[#01796F] text-white'
                             : done
                               ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                               : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -507,7 +507,7 @@ export function OnboardingModal({
                 {/* Step 1: Basic & Honours */}
                 {tutorStep === 1 && (
                   <div className="space-y-4">
-                    <h3 className="text-sm font-bold text-[#0B1633] border-b border-slate-200 pb-2">
+                    <h3 className="text-sm font-bold text-[#063B37] border-b border-slate-200 pb-2">
                       {lang === 'bn'
                         ? '১. ব্যক্তিগত তথ্য ও Honours / শিক্ষাগত যোগ্যতা'
                         : '1. Basic Info & Honours / Academic Qualification'}
@@ -624,7 +624,7 @@ export function OnboardingModal({
                 {tutorStep === 2 && (
                   <div className="space-y-5">
                     <div className="space-y-3">
-                      <h3 className="text-sm font-bold text-[#0B1633] border-b border-slate-200 pb-2">
+                      <h3 className="text-sm font-bold text-[#063B37] border-b border-slate-200 pb-2">
                         {lang === 'bn' ? '২. HSC তথ্য' : '2. HSC Information'}
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -682,7 +682,7 @@ export function OnboardingModal({
                     </div>
 
                     <div className="space-y-3">
-                      <h3 className="text-sm font-bold text-[#0B1633] border-b border-slate-200 pb-2">
+                      <h3 className="text-sm font-bold text-[#063B37] border-b border-slate-200 pb-2">
                         {lang === 'bn' ? 'SSC তথ্য' : 'SSC Information'}
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -744,7 +744,7 @@ export function OnboardingModal({
                 {/* Step 3: Location, Personal, Private Contact & Experience */}
                 {tutorStep === 3 && (
                   <div className="space-y-4">
-                    <h3 className="text-sm font-bold text-[#0B1633] border-b border-slate-200 pb-2">
+                    <h3 className="text-sm font-bold text-[#063B37] border-b border-slate-200 pb-2">
                       {lang === 'bn'
                         ? '৩. ঠিকানা, যোগাযোগ (গোপন) ও অভিজ্ঞতা'
                         : '3. Location, Private Contact & Experience'}
@@ -871,7 +871,7 @@ export function OnboardingModal({
                 {/* Step 4: Photo, Student ID & Policy Consent */}
                 {tutorStep === 4 && (
                   <div className="space-y-4">
-                    <h3 className="text-sm font-bold text-[#0B1633] border-b border-slate-200 pb-2">
+                    <h3 className="text-sm font-bold text-[#063B37] border-b border-slate-200 pb-2">
                       {lang === 'bn'
                         ? '৪. ছবি (Photo), Student ID এবং নীতিমালা সম্মতি'
                         : '4. Photo, Student ID & Policy Consent'}
@@ -880,8 +880,8 @@ export function OnboardingModal({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {/* Photo upload */}
                       <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
-                        <label className="flex items-center gap-1.5 text-xs font-bold text-[#0B1633]">
-                          <Camera className="w-4 h-4 text-[#1D4ED8]" />
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-[#063B37]">
+                          <Camera className="w-4 h-4 text-[#01796F]" />
                           {lang === 'bn' ? 'প্রোফাইল ছবি (Photo)' : 'Profile Photo'}
                         </label>
                         {photoPreview ? (
@@ -899,14 +899,14 @@ export function OnboardingModal({
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
                           onChange={(e) => handlePhotoChange(e.target.files?.[0] || null)}
-                          className="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#1D4ED8] file:text-white file:text-xs file:font-semibold hover:file:bg-[#1E40AF]"
+                          className="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#01796F] file:text-white file:text-xs file:font-semibold hover:file:bg-[#01635B]"
                         />
                       </div>
 
                       {/* Student ID upload */}
                       <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
-                        <label className="flex items-center gap-1.5 text-xs font-bold text-[#0B1633]">
-                          <FileBadge2 className="w-4 h-4 text-[#0B1633]" />
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-[#063B37]">
+                          <FileBadge2 className="w-4 h-4 text-[#063B37]" />
                           {lang === 'bn' ? 'Student ID (শুধু Admin দেখবেন)' : 'Student ID (Admin Only)'}
                         </label>
                         {studentIdPreview ? (
@@ -926,7 +926,7 @@ export function OnboardingModal({
                           type="file"
                           accept="image/jpeg,image/png,image/webp,application/pdf"
                           onChange={(e) => handleStudentIdChange(e.target.files?.[0] || null)}
-                          className="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0B1633] file:text-white file:text-xs file:font-semibold hover:file:bg-[#122147]"
+                          className="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#063B37] file:text-white file:text-xs file:font-semibold hover:file:bg-[#094C47]"
                         />
                       </div>
                     </div>
@@ -952,7 +952,7 @@ export function OnboardingModal({
                           type="checkbox"
                           checked={policiesAccepted}
                           onChange={(e) => setPoliciesAccepted(e.target.checked)}
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#1D4ED8]"
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#01796F]"
                         />
                         <span>
                           {lang === 'bn'
@@ -966,7 +966,7 @@ export function OnboardingModal({
                           type="checkbox"
                           checked={codeOfConductAccepted}
                           onChange={(e) => setCodeOfConductAccepted(e.target.checked)}
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#1D4ED8]"
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#01796F]"
                         />
                         <span>
                           {lang === 'bn'
@@ -980,7 +980,7 @@ export function OnboardingModal({
               </div>
             )}
 
-            {uploadStatus && <p className="text-xs font-semibold text-[#1D4ED8]">{uploadStatus}</p>}
+            {uploadStatus && <p className="text-xs font-semibold text-[#01796F]">{uploadStatus}</p>}
             {error && <p className="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-3">{error}</p>}
           </div>
 
@@ -1003,7 +1003,7 @@ export function OnboardingModal({
               <button
                 type="button"
                 onClick={() => setTutorStep((s) => Math.min(4, s + 1) as 1 | 2 | 3 | 4)}
-                className="inline-flex items-center gap-1 px-5 py-2.5 bg-[#1D4ED8] text-white text-sm font-semibold rounded-lg hover:bg-[#1E40AF]"
+                className="inline-flex items-center gap-1 px-5 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-lg hover:bg-[#01635B]"
               >
                 {lang === 'bn' ? 'পরবর্তী ধাপ' : 'Next Step'}
                 <ChevronRight className="w-4 h-4" />
@@ -1012,7 +1012,7 @@ export function OnboardingModal({
               <button
                 type="submit"
                 disabled={!canSubmit || submitting}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#1D4ED8] text-white text-sm font-semibold rounded-lg hover:bg-[#1E40AF] disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-lg hover:bg-[#01635B] disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {submitting

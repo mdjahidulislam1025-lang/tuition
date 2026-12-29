@@ -65,8 +65,8 @@ export function HomeLauncher({
       labelEn: 'Find Tuition',
       labelBn: 'টিউশন খুঁজুন',
       icon: (
-        <div className="w-12 h-12 rounded-xl bg-cyan-50 flex items-center justify-center">
-          <Ticket className="w-7 h-7 text-cyan-600" strokeWidth={2} />
+        <div className="w-12 h-12 rounded-xl bg-[#E6F4F2] flex items-center justify-center">
+          <Ticket className="w-7 h-7 text-[#01796F]" strokeWidth={2} />
         </div>
       ),
       onClick: onBecomeTutor,
@@ -76,8 +76,8 @@ export function HomeLauncher({
       labelEn: 'Hire a Tutor',
       labelBn: 'টিউটর নিয়োগ',
       icon: (
-        <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center">
-          <Presentation className="w-7 h-7 text-[#1D4ED8]" strokeWidth={2} />
+        <div className="w-12 h-12 rounded-xl bg-[#E6F4F2] flex items-center justify-center">
+          <Presentation className="w-7 h-7 text-[#01796F]" strokeWidth={2} />
         </div>
       ),
       onClick: onHireTutor,
@@ -87,7 +87,7 @@ export function HomeLauncher({
       labelEn: 'Community',
       labelBn: 'কমিউনিটি',
       icon: (
-        <div className="w-12 h-12 rounded-full bg-[#1877F2] flex items-center justify-center">
+        <div className="w-12 h-12 rounded-full bg-[#01796F] flex items-center justify-center">
           <Users className="w-6 h-6 text-white" strokeWidth={2.2} />
         </div>
       ),
@@ -98,8 +98,8 @@ export function HomeLauncher({
       labelEn: 'Rate Us',
       labelBn: 'রেটিং দিন',
       icon: (
-        <div className="w-12 h-12 rounded-xl bg-sky-50 flex items-center justify-center">
-          <MessageSquareHeart className="w-7 h-7 text-sky-500" strokeWidth={2} />
+        <div className="w-12 h-12 rounded-xl bg-[#E6F4F2] flex items-center justify-center">
+          <MessageSquareHeart className="w-7 h-7 text-[#01796F]" strokeWidth={2} />
         </div>
       ),
       onClick: () => {
@@ -112,8 +112,8 @@ export function HomeLauncher({
       labelEn: 'Safety Policy',
       labelBn: 'নিরাপত্তা নীতি',
       icon: (
-        <div className="w-12 h-12 rounded-xl bg-amber-50 flex items-center justify-center">
-          <Shield className="w-7 h-7 text-amber-500 fill-amber-400" strokeWidth={1.8} />
+        <div className="w-12 h-12 rounded-xl bg-[#E6F4F2] flex items-center justify-center">
+          <Shield className="w-7 h-7 text-[#01796F] fill-[#01796F]/15" strokeWidth={1.9} />
         </div>
       ),
       onClick: () => onOpenPolicy('tutor_safety'),
@@ -123,8 +123,8 @@ export function HomeLauncher({
       labelEn: 'Service Charges',
       labelBn: 'সার্ভিস চার্জ',
       icon: (
-        <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center">
-          <Receipt className="w-7 h-7 text-slate-600" strokeWidth={2} />
+        <div className="w-12 h-12 rounded-xl bg-[#E6F4F2] flex items-center justify-center">
+          <Receipt className="w-7 h-7 text-[#063B37]" strokeWidth={2} />
         </div>
       ),
       onClick: () => onOpenPolicy('payment_policy'),
@@ -134,7 +134,7 @@ export function HomeLauncher({
       labelEn: 'Customer Support',
       labelBn: 'সাপোর্ট',
       icon: (
-        <div className="w-12 h-12 rounded-full bg-sky-500 flex items-center justify-center">
+        <div className="w-12 h-12 rounded-full bg-[#01796F] flex items-center justify-center">
           <HelpCircle className="w-7 h-7 text-white" strokeWidth={2.2} />
         </div>
       ),
@@ -145,8 +145,8 @@ export function HomeLauncher({
       labelEn: 'Tutorials',
       labelBn: 'টিউটোরিয়াল',
       icon: (
-        <div className="w-12 h-12 rounded-xl bg-indigo-50 flex items-center justify-center">
-          <Film className="w-7 h-7 text-indigo-600" strokeWidth={2} />
+        <div className="w-12 h-12 rounded-xl bg-[#E6F4F2] flex items-center justify-center">
+          <Film className="w-7 h-7 text-[#01796F]" strokeWidth={2} />
         </div>
       ),
       onClick: () => setActiveModal('tutorials'),
@@ -159,13 +159,13 @@ export function HomeLauncher({
       <button
         type="button"
         onClick={onHireTutor}
-        className="w-full bg-white rounded-3xl px-5 py-6 sm:px-6 sm:py-7 shadow-[0_8px_28px_rgba(15,23,42,0.06)] border border-slate-100 hover:border-blue-200 hover:shadow-[0_12px_32px_rgba(59,102,245,0.12)] transition-all flex items-center gap-5 text-left group"
+        className="w-full bg-white rounded-3xl px-5 py-6 sm:px-6 sm:py-7 shadow-[0_8px_28px_rgba(15,23,42,0.06)] border border-slate-100 hover:border-[#B2DFDB] hover:shadow-[0_12px_32px_rgba(1,121,111,0.12)] transition-all flex items-center gap-5 text-left group"
       >
-        <div className="w-[68px] h-[68px] rounded-2xl bg-[#3B66F5] flex items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(59,102,245,0.28)]">
+        <div className="w-[68px] h-[68px] rounded-2xl bg-[#01796F] flex items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(1,121,111,0.28)]">
           <GraduationCap className="w-9 h-9 text-white" strokeWidth={2} />
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-[21px] font-extrabold text-[#0B1633] leading-tight">
+          <h2 className="text-[21px] font-extrabold text-[#063B37] leading-tight">
             {lang === 'bn' ? 'টিউটর নিয়োগ করুন' : 'Hire a Tutor'}
           </h2>
           <p className="text-[14px] text-slate-500 mt-1 leading-snug">
@@ -174,7 +174,7 @@ export function HomeLauncher({
               : 'Find the best tutor for your needs'}
           </p>
         </div>
-        <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-[#3B66F5] group-hover:translate-x-0.5 transition-all shrink-0" />
+        <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-[#01796F] group-hover:translate-x-0.5 transition-all shrink-0" />
       </button>
 
       {/* Primary Action Card 2: Become a Tutor */}
@@ -183,11 +183,11 @@ export function HomeLauncher({
         onClick={onBecomeTutor}
         className="w-full bg-white rounded-3xl px-5 py-6 sm:px-6 sm:py-7 shadow-[0_8px_28px_rgba(15,23,42,0.06)] border border-slate-100 hover:border-slate-300 hover:shadow-[0_12px_32px_rgba(15,23,42,0.12)] transition-all flex items-center gap-5 text-left group"
       >
-        <div className="w-[68px] h-[68px] rounded-2xl bg-[#0B1633] flex items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(11,22,51,0.24)]">
+        <div className="w-[68px] h-[68px] rounded-2xl bg-[#063B37] flex items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(6,59,55,0.24)]">
           <UserPlus className="w-8 h-8 text-white" strokeWidth={2} />
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-[21px] font-extrabold text-[#0B1633] leading-tight">
+          <h2 className="text-[21px] font-extrabold text-[#063B37] leading-tight">
             {lang === 'bn' ? 'টিউটর হোন' : 'Become a Tutor'}
           </h2>
           <p className="text-[14px] text-slate-500 mt-1 leading-snug">
@@ -196,7 +196,7 @@ export function HomeLauncher({
               : 'Share your knowledge and build your career'}
           </p>
         </div>
-        <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-[#0B1633] group-hover:translate-x-0.5 transition-all shrink-0" />
+        <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-[#063B37] group-hover:translate-x-0.5 transition-all shrink-0" />
       </button>
 
       {/* Full-Width Primary Sign In / Dashboard Button */}
@@ -205,7 +205,7 @@ export function HomeLauncher({
           <button
             type="button"
             onClick={onOpenDashboard}
-            className="w-full h-14 rounded-2xl bg-[#3B66F5] hover:bg-[#2F56DF] text-white text-base font-semibold shadow-[0_8px_22px_rgba(59,102,245,0.28)] transition-all flex items-center justify-center gap-2.5"
+            className="w-full h-14 rounded-2xl bg-[#01796F] hover:bg-[#01635B] text-white text-base font-semibold shadow-[0_8px_22px_rgba(1,121,111,0.28)] transition-all flex items-center justify-center gap-2.5"
           >
             <LayoutDashboard className="w-5 h-5" />
             <span>
@@ -226,7 +226,7 @@ export function HomeLauncher({
           <button
             type="button"
             onClick={onSignIn}
-            className="w-full h-14 rounded-2xl bg-[#3B66F5] hover:bg-[#2F56DF] text-white text-base font-semibold shadow-[0_8px_22px_rgba(59,102,245,0.28)] transition-all flex items-center justify-center gap-2.5"
+            className="w-full h-14 rounded-2xl bg-[#01796F] hover:bg-[#01635B] text-white text-base font-semibold shadow-[0_8px_22px_rgba(1,121,111,0.28)] transition-all flex items-center justify-center gap-2.5"
           >
             <LogIn className="w-5 h-5" />
             <span>{lang === 'bn' ? 'সাইন ইন' : 'Sign In'}</span>
@@ -251,12 +251,12 @@ export function HomeLauncher({
                 key={svc.id}
                 type="button"
                 onClick={svc.onClick}
-                className="flex flex-col items-center gap-2.5 text-center group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B66F5] rounded-xl p-1"
+                className="flex flex-col items-center gap-2.5 text-center group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#01796F] rounded-xl p-1"
               >
                 <div className="transition-transform duration-150 group-hover:-translate-y-0.5 group-active:scale-95">
                   {svc.icon}
                 </div>
-                <span className="text-[12px] sm:text-[13px] font-semibold text-[#0B1633] leading-tight">
+                <span className="text-[12px] sm:text-[13px] font-semibold text-[#063B37] leading-tight">
                   {lang === 'bn' ? svc.labelBn : svc.labelEn}
                 </span>
               </button>
@@ -270,7 +270,7 @@ export function HomeLauncher({
         type="button"
         onClick={() => setActiveModal('support')}
         aria-label={lang === 'bn' ? 'সাপোর্ট চ্যাট ও জরুরি সহায়তা' : 'Support Chat & Emergency Help'}
-        className="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-[#3B66F5] hover:bg-[#2F56DF] text-white shadow-[0_10px_28px_rgba(59,102,245,0.42)] flex items-center justify-center transition-transform hover:scale-105 active:scale-95"
+        className="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-[#01796F] hover:bg-[#01635B] text-white shadow-[0_10px_28px_rgba(1,121,111,0.42)] flex items-center justify-center transition-transform hover:scale-105 active:scale-95"
       >
         <MessageCircle className="w-6 h-6" strokeWidth={2.2} />
       </button>
@@ -278,13 +278,13 @@ export function HomeLauncher({
       {/* Interactive Service Modals */}
       {activeModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1633]/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#063B37]/60 p-4"
           role="dialog"
           aria-modal="true"
         >
           <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
-              <h3 className="text-base font-bold text-[#0B1633]">
+              <h3 className="text-base font-bold text-[#063B37]">
                 {activeModal === 'community' && (lang === 'bn' ? 'Tuition Media কমিউনিটি' : 'Tuition Media Community')}
                 {activeModal === 'rate' && (lang === 'bn' ? 'আমাদের রেটিং দিন' : 'Rate Tuition Media')}
                 {activeModal === 'tutorials' && (lang === 'bn' ? 'ব্যবহার নির্দেশিকা ও টিউটোরিয়াল' : 'Tutorials & How It Works')}
@@ -314,7 +314,7 @@ export function HomeLauncher({
                       setActiveModal(null);
                       onOpenPolicy('tutor_code_of_conduct');
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#3B66F5] text-white font-semibold hover:bg-[#2F56DF]"
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#01796F] text-white font-semibold hover:bg-[#01635B]"
                   >
                     {lang === 'bn' ? 'আচরণবিধি (Code of Conduct) পড়ুন' : 'Read Tutor Code of Conduct'}
                   </button>
@@ -366,7 +366,7 @@ export function HomeLauncher({
                           setRatingSent(true);
                           setFeedbackNote('');
                         }}
-                        className="w-full py-2.5 px-4 rounded-xl bg-[#3B66F5] text-white font-semibold hover:bg-[#2F56DF]"
+                        className="w-full py-2.5 px-4 rounded-xl bg-[#01796F] text-white font-semibold hover:bg-[#01635B]"
                       >
                         {lang === 'bn' ? 'মতামত পাঠান' : 'Submit Feedback'}
                       </button>
@@ -402,7 +402,7 @@ export function HomeLauncher({
                         setActiveModal(null);
                         onOpenPolicy('refund_policy');
                       }}
-                      className="mt-2 text-[#3B66F5] font-semibold hover:underline"
+                      className="mt-2 text-[#01796F] font-semibold hover:underline"
                     >
                       {lang === 'bn' ? 'বিস্তারিত রিফান্ড নীতিমালা দেখুন →' : 'View full refund policy →'}
                     </button>
@@ -423,7 +423,7 @@ export function HomeLauncher({
                       setActiveModal(null);
                       onOpenSupport();
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#3B66F5] text-white font-semibold hover:bg-[#2F56DF]"
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#01796F] text-white font-semibold hover:bg-[#01635B]"
                   >
                     {lang === 'bn' ? 'অভিযোগ / সাপোর্ট টিকেট জমা দিন' : 'Open Complaint / Support Ticket'}
                   </button>

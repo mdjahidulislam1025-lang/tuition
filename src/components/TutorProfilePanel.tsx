@@ -161,16 +161,16 @@ export function TutorProfilePanel({ lang, userId }: TutorProfilePanelProps) {
   };
 
   const inputClass =
-    'w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25 bg-white';
+    'w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#01796F]/25 bg-white';
   const labelClass = 'block text-xs font-semibold text-slate-700 mb-1';
 
   return (
     <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <UserCheck className="w-5 h-5 text-[#1D4ED8]" />
+          <UserCheck className="w-5 h-5 text-[#01796F]" />
           <div>
-            <h3 className="text-base font-bold text-[#0B1633]">
+            <h3 className="text-base font-bold text-[#063B37]">
               {lang === 'bn' ? 'টিউটর প্রোফাইল ও শিক্ষাগত তথ্য' : 'Tutor Profile & Academic Details'}
             </h3>
             <p className="text-xs text-slate-500 flex items-center gap-1">
@@ -213,22 +213,22 @@ export function TutorProfilePanel({ lang, userId }: TutorProfilePanelProps) {
                 </div>
               )}
               <div className="min-w-0 flex-1 space-y-1.5">
-                <p className="text-xs font-bold text-[#0B1633]">{lang === 'bn' ? 'প্রোফাইল ছবি (Photo)' : 'Profile Photo'}</p>
+                <p className="text-xs font-bold text-[#063B37]">{lang === 'bn' ? 'প্রোফাইল ছবি (Photo)' : 'Profile Photo'}</p>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                  className="block w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#1D4ED8] file:text-white file:text-xs"
+                  className="block w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#01796F] file:text-white file:text-xs"
                 />
               </div>
             </div>
 
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-4">
-              <div className="w-16 h-16 rounded-xl bg-[#0B1633] flex items-center justify-center text-white shrink-0">
+              <div className="w-16 h-16 rounded-xl bg-[#063B37] flex items-center justify-center text-white shrink-0">
                 <FileBadge2 className="w-6 h-6" />
               </div>
               <div className="min-w-0 flex-1 space-y-1.5">
-                <p className="text-xs font-bold text-[#0B1633]">
+                <p className="text-xs font-bold text-[#063B37]">
                   {lang === 'bn' ? 'Student ID (গোপন)' : 'Student ID (Private)'}
                 </p>
                 {studentIdUrl && (
@@ -236,7 +236,7 @@ export function TutorProfilePanel({ lang, userId }: TutorProfilePanelProps) {
                     href={studentIdUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-block text-xs font-semibold text-[#1D4ED8] hover:underline"
+                    className="inline-block text-xs font-semibold text-[#01796F] hover:underline"
                   >
                     {lang === 'bn' ? 'সংযুক্ত ফাইল দেখুন' : 'View uploaded ID'}
                   </a>
@@ -245,7 +245,7 @@ export function TutorProfilePanel({ lang, userId }: TutorProfilePanelProps) {
                   type="file"
                   accept="image/jpeg,image/png,image/webp,application/pdf"
                   onChange={(e) => setStudentIdFile(e.target.files?.[0] || null)}
-                  className="block w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0B1633] file:text-white file:text-xs"
+                  className="block w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#063B37] file:text-white file:text-xs"
                 />
               </div>
             </div>
@@ -504,7 +504,7 @@ export function TutorProfilePanel({ lang, userId }: TutorProfilePanelProps) {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1D4ED8] text-white text-sm font-semibold rounded-lg hover:bg-[#1E40AF] disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#01796F] text-white text-sm font-semibold rounded-lg hover:bg-[#01635B] disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
             {saving
