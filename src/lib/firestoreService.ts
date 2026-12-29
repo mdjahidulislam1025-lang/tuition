@@ -787,3 +787,45 @@ export async function verifyGuardianByAdmin(params: {
     handleFirestoreError(error, OperationType.UPDATE, `guardianProfiles/${params.guardianUid}`);
   }
 }
+
+export async function fetchSystemSettings(): Promise<SystemSettingsDoc | null> {
+  const firestore = assertDb();
+  try {
+    const snap = await getDoc(doc(firestore, 'systemSettings', 'global'));
+    return snap.exists() ? (snap.data() as SystemSettingsDoc) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyPaymentByAdmin(params: {
+  adminId: string;
+  paymentId: string;
+  decision: 'verified_paid' | 'rejected';
+  note?: string;
+}): Promise<void> {
+  const firestore = assertDb();
+  try {
+    const batch = writeBatch(firestore);
+    batch.update(doc(firestore, 'payments', params.paymentId), {
+      status: params.decision,
+      verifiedBy: params.adminId,
+      verifiedAt: serverTimestamp(),
+      ...(params.note ? { notes: params.note.slice(0, 500) } : {}),
+      updatedAt: serverTimestamp(),
+    });
+    const logId = makeId('log');
+    batch.set(doc(firestore, 'adminAuditLogs', logId), {
+      logId,
+      actorId: params.adminId,
+      action: `PAYMENT_${params.decision.toUpperCase()}`,
+      entityType: 'payments',
+      entityId: params.paymentId,
+      summary: `Payment ${params.paymentId} marked ${params.decision} by Admin.`,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `payments/${params.paymentId}`);
+  }
+}

@@ -548,8 +548,8 @@ service cloud.firestore {
         'guardianFeeRefundTreatment', 'noPaymentRefundPercent', 'noPaymentDeadlineDays',
         'partialPaymentChargePercent', 'fullPaymentChargePercent', 'refundCalculationBase',
         'refundApprovalRequired', 'walletAdjustmentEnabled', 'refundEligibilityNote',
-        'paymentGatewayStatus', 'evidenceRetentionDays', 'activePolicyVersion',
-        'updatedBy', 'updatedAt'
+        'paymentGatewayStatus', 'bkashSendMoneyNumber', 'evidenceRetentionDays',
+        'activePolicyVersion', 'updatedBy', 'updatedAt'
       ]) &&
       data.tutorMediaFeePercent is number && data.tutorMediaFeePercent >= 0 && data.tutorMediaFeePercent <= 100 &&
       data.guardianServiceFeePercent is number && data.guardianServiceFeePercent >= 0 && data.guardianServiceFeePercent <= 100 &&
@@ -559,6 +559,7 @@ service cloud.firestore {
       data.fullPaymentChargePercent is number && data.fullPaymentChargePercent >= 0 && data.fullPaymentChargePercent <= 100 &&
       data.refundCalculationBase in ['unconfirmed_pending_admin', 'monthly_tuition_salary', 'tutor_media_fee_paid', 'received_salary_amount'] &&
       data.paymentGatewayStatus in ['integration_pending', 'sandbox', 'live'] &&
+      isValidOptionalString(data, 'bkashSendMoneyNumber', 32) &&
       isBoundedString(data.activePolicyVersion, 1, 32) &&
       isValidOptionalString(data, 'refundEligibilityNote', 600) &&
       isValidOptionalString(data, 'updatedBy', 128) &&

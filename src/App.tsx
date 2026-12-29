@@ -20,7 +20,7 @@ import { PolicyViewer } from './components/PolicyViewer';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { RoleDashboard } from './components/RoleDashboard';
 import { auth, isFirebaseConfigured, testConnection } from './lib/firebase';
-import { fetchScopedCollection, fetchUserDoc } from './lib/firestoreService';
+import { fetchScopedCollection, fetchSystemSettings, fetchUserDoc } from './lib/firestoreService';
 import {
   DEFAULT_CONFIGURABLE_SETTINGS,
   type AccountRestrictionDoc,
@@ -89,6 +89,10 @@ export function TuitionMediaApp() {
   const loadRoleData = useCallback(async (uid: string, role: UserRole) => {
     if (!isFirebaseConfigured) return;
     try {
+      const loadedSettings = await fetchSystemSettings();
+      if (loadedSettings) {
+        setSettings((prev) => ({ ...prev, ...loadedSettings }));
+      }
       if (role === 'admin') {
         const [tp, gp, p, r, c, e, rs, ca, pa, al] = await Promise.all([
           fetchScopedCollection<TutorProfileDoc>('tutorProfiles'),

@@ -379,6 +379,7 @@ export interface SystemSettingsDoc {
   walletAdjustmentEnabled: boolean;
   refundEligibilityNote: string;
   paymentGatewayStatus: 'integration_pending' | 'sandbox' | 'live';
+  bkashSendMoneyNumber?: string;
   evidenceRetentionDays: number;
   activePolicyVersion: string;
   updatedBy?: string;
@@ -400,6 +401,7 @@ export const DEFAULT_CONFIGURABLE_SETTINGS: SystemSettingsDoc = {
   refundEligibilityNote:
     '২৫% এবং ৩০% চার্জ কোন Financial Base-এর ওপর হিসাব হবে এবং Guardian-এর ১০% ফি প্রথম মাসের বেতনের অতিরিক্ত কি না—তা Admin Settings থেকে চূড়ান্ত করতে হবে।',
   paymentGatewayStatus: 'integration_pending',
+  bkashSendMoneyNumber: '',
   evidenceRetentionDays: 365,
   activePolicyVersion: '1.0.0',
 };

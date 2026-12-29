@@ -1,18 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Ban,
   BookOpenCheck,
+  Check,
   CheckCircle2,
   ClipboardList,
+  Copy,
   CreditCard,
   FileClock,
   History,
+  Lock,
   PhoneOff,
   RefreshCcw,
   Save,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Smartphone,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -23,11 +27,11 @@ import {
   getStorageFileUrl,
   invokeDecideContactApproval,
   invokeProcessRefundDecision,
-  invokeVerifyOfflinePayment,
   saveSystemSettings,
   updateComplaintByAdmin,
   updateEmergencyByAdmin,
   verifyGuardianByAdmin,
+  verifyPaymentByAdmin,
   verifyTutorByAdmin,
 } from '../lib/firestoreService';
 import type { ComplaintStatus } from '../types/tuition';
@@ -121,6 +125,21 @@ export function AdminSafetyPanel({
   const [selectedGuardian, setSelectedGuardian] = useState<GuardianProfileDoc | null>(null);
   const [selectedGuardianContact, setSelectedGuardianContact] = useState<PrivateContactDoc | null>(null);
   const [loadingGuardianDetails, setLoadingGuardianDetails] = useState(false);
+  const [copiedTrxId, setCopiedTrxId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraftSettings(settings);
+  }, [settings]);
+
+  const handleCopyTrxId = async (trxId: string) => {
+    try {
+      await navigator.clipboard.writeText(trxId);
+      setCopiedTrxId(trxId);
+      window.setTimeout(() => setCopiedTrxId(null), 1800);
+    } catch {
+      setCopiedTrxId(null);
+    }
+  };
 
   const handleInspectTutor = async (tutor: TutorProfileDoc) => {
     setSelectedTutor(tutor);
@@ -212,9 +231,25 @@ export function AdminSafetyPanel({
 
   const handlePaymentAction = async (paymentId: string, decision: 'verified_paid' | 'rejected') => {
     setFeedback(null);
+    if (!adminId || !isFirebaseConfigured) {
+      setFeedback({
+        type: 'err',
+        text:
+          lang === 'bn'
+            ? 'পেমেন্ট যাচাই করতে Firebase সংযোগ ও Admin লগইন প্রয়োজন।'
+            : 'Firebase connection and authorized Admin sign-in are required.',
+      });
+      return;
+    }
     try {
-      await invokeVerifyOfflinePayment(paymentId, decision);
-      setFeedback({ type: 'ok', text: `Payment ${paymentId} updated to ${decision}.` });
+      await verifyPaymentByAdmin({ adminId, paymentId, decision });
+      setFeedback({
+        type: 'ok',
+        text:
+          lang === 'bn'
+            ? `পেমেন্ট ${paymentId} সফলভাবে ${decision === 'verified_paid' ? 'Verified Paid' : 'Rejected'} করা হয়েছে।`
+            : `Payment ${paymentId} updated to ${decision}.`,
+      });
       onRefresh?.();
     } catch (err) {
       setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Action failed.' });
@@ -250,9 +285,164 @@ export function AdminSafetyPanel({
 
   const pendingRefundCount = refunds.filter((r) => r.status === 'refund_requested' || r.status === 'under_review').length;
   const approvedRefundCount = refunds.filter((r) => r.status === 'approved' || r.status === 'refunded_to_wallet').length;
+  const pendingPaymentCount = payments.filter((p) => p.status === 'pending_verification').length;
   const totalRefundAmount = refunds
     .filter((r) => r.status === 'refunded_to_wallet')
     .reduce((sum, r) => sum + Number(r.calculatedRefundAmount || 0), 0);
+
+  const renderGuardianVerificationSection = () => (
+    <div className="space-y-5">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+          <h4 className="text-sm font-bold text-[#063B37]">
+            {lang === 'bn'
+              ? 'নিবন্ধিত অভিভাবক তালিকা ও ভেরিফিকেশন (শুধু Admin)'
+              : 'Registered Guardian Profiles & Verification (Admin Only)'}
+          </h4>
+          <span className="text-xs font-mono text-slate-500">{guardianProfiles.length} total</span>
+        </div>
+        {guardianProfiles.length === 0 ? (
+          <div className="px-6 py-10 text-center text-sm text-slate-500">
+            {lang === 'bn' ? 'কোনো অভিভাবক প্রোফাইল এখনো জমা হয়নি।' : 'No guardian profiles registered yet.'}
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {guardianProfiles.map((g) => (
+              <div key={g.uid} className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#063B37] truncate">{g.fullName}</p>
+                  <p className="text-xs text-slate-600">
+                    {g.area} · {g.city}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={g.verificationStatus} lang={lang} />
+                  <button
+                    type="button"
+                    onClick={() => handleInspectGuardian(g)}
+                    className="px-3 py-1.5 text-xs font-semibold text-[#01796F] border border-[#B2DFDB] bg-[#E6F4F2] rounded-lg hover:bg-[#CDEAE6]"
+                  >
+                    {lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Inspect Details'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {selectedGuardian && (
+        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+            <div>
+              <h4 className="text-base font-bold text-[#063B37]">{selectedGuardian.fullName}</h4>
+              <p className="text-xs font-mono text-slate-500">{selectedGuardian.uid}</p>
+              <div className="mt-1">
+                <StatusBadge status={selectedGuardian.verificationStatus} lang={lang} />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!adminId) return;
+                  try {
+                    await verifyGuardianByAdmin({
+                      adminId,
+                      guardianUid: selectedGuardian.uid,
+                      status: 'verified',
+                    });
+                    setSelectedGuardian({ ...selectedGuardian, verificationStatus: 'verified' });
+                    setFeedback({ type: 'ok', text: `Guardian ${selectedGuardian.fullName} verified.` });
+                    onRefresh?.();
+                  } catch (err) {
+                    setFeedback({
+                      type: 'err',
+                      text: err instanceof Error ? err.message : 'Verification failed.',
+                    });
+                  }
+                }}
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800"
+              >
+                Verify Guardian
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!adminId) return;
+                  try {
+                    await verifyGuardianByAdmin({
+                      adminId,
+                      guardianUid: selectedGuardian.uid,
+                      status: 'rejected',
+                    });
+                    setSelectedGuardian({ ...selectedGuardian, verificationStatus: 'rejected' });
+                    setFeedback({ type: 'ok', text: `Guardian ${selectedGuardian.fullName} rejected.` });
+                    onRefresh?.();
+                  } catch (err) {
+                    setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Action failed.' });
+                  }
+                }}
+                className="px-3 py-1.5 text-xs font-semibold text-rose-700 border border-rose-300 rounded-lg hover:bg-rose-50"
+              >
+                Reject
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div>
+              <span className="text-slate-500 block">Area</span>
+              <strong className="text-[#063B37]">{selectedGuardian.area || '—'}</strong>
+            </div>
+            <div>
+              <span className="text-slate-500 block">City</span>
+              <strong className="text-[#063B37]">{selectedGuardian.city || '—'}</strong>
+            </div>
+            <div>
+              <span className="text-slate-500 block">Blocked Tutors</span>
+              <strong className="text-[#063B37]">{selectedGuardian.blockedTutorIds?.length ?? 0}</strong>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-200">
+            <p className="text-xs font-bold text-[#063B37] mb-2">Private Contact Info (Admin Only)</p>
+            {loadingGuardianDetails ? (
+              <p className="text-xs text-slate-500">Loading private contact details...</p>
+            ) : selectedGuardianContact ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <span className="text-slate-500 block">Contact No</span>
+                  <strong className="font-mono text-[#063B37]">{selectedGuardianContact.phoneNumber}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Email</span>
+                  <strong className="text-[#063B37]">{selectedGuardianContact.email}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Address</span>
+                  <strong className="text-[#063B37]">
+                    {selectedGuardianContact.currentLocation || selectedGuardianContact.address || '—'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Emergency Contact</span>
+                  <strong className="text-[#063B37]">
+                    {selectedGuardianContact.emergencyContactName || '—'}
+                    {selectedGuardianContact.emergencyContactPhone
+                      ? ` (${selectedGuardianContact.emergencyContactPhone})`
+                      : ''}
+                  </strong>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500">No private contact record found.</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -277,7 +467,7 @@ export function AdminSafetyPanel({
         <aside className="lg:col-span-4 xl:col-span-3 bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-200 bg-[#063B37] text-white text-xs font-semibold flex items-center gap-2">
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            {lang === 'bn' ? 'অ্যাডমিন কন্ট্রোল মেনু (১২টি সেকশন)' : 'Admin Controls (12 Sections)'}
+            {lang === 'bn' ? 'অ্যাডমিন কন্ট্রোল মেনু' : 'Admin Controls'}
           </div>
           <nav className="divide-y divide-slate-100">
             {menuItems.map((item) => {
@@ -317,159 +507,7 @@ export function AdminSafetyPanel({
             </div>
           )}
 
-          {subTab === 'guardian_verification' && (
-            <div className="space-y-5">
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
-                  <h4 className="text-sm font-bold text-[#063B37]">
-                    {lang === 'bn'
-                      ? 'নিবন্ধিত অভিভাবক তালিকা ও ভেরিফিকেশন (শুধু Admin)'
-                      : 'Registered Guardian Profiles & Verification (Admin Only)'}
-                  </h4>
-                  <span className="text-xs font-mono text-slate-500">{guardianProfiles.length} total</span>
-                </div>
-                {guardianProfiles.length === 0 ? (
-                  <div className="px-6 py-10 text-center text-sm text-slate-500">
-                    {lang === 'bn' ? 'কোনো অভিভাবক প্রোফাইল এখনো জমা হয়নি।' : 'No guardian profiles registered yet.'}
-                  </div>
-                ) : (
-                  <div className="divide-y divide-slate-100">
-                    {guardianProfiles.map((g) => (
-                      <div key={g.uid} className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold text-[#063B37] truncate">{g.fullName}</p>
-                          <p className="text-xs text-slate-600">
-                            {g.area} · {g.city}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <StatusBadge status={g.verificationStatus} lang={lang} />
-                          <button
-                            type="button"
-                            onClick={() => handleInspectGuardian(g)}
-                            className="px-3 py-1.5 text-xs font-semibold text-[#01796F] border border-[#B2DFDB] bg-[#E6F4F2] rounded-lg hover:bg-[#CDEAE6]"
-                          >
-                            {lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Inspect Details'}
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {selectedGuardian && (
-                <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-                    <div>
-                      <h4 className="text-base font-bold text-[#063B37]">{selectedGuardian.fullName}</h4>
-                      <p className="text-xs font-mono text-slate-500">{selectedGuardian.uid}</p>
-                      <div className="mt-1">
-                        <StatusBadge status={selectedGuardian.verificationStatus} lang={lang} />
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!adminId) return;
-                          try {
-                            await verifyGuardianByAdmin({
-                              adminId,
-                              guardianUid: selectedGuardian.uid,
-                              status: 'verified',
-                            });
-                            setSelectedGuardian({ ...selectedGuardian, verificationStatus: 'verified' });
-                            setFeedback({ type: 'ok', text: `Guardian ${selectedGuardian.fullName} verified.` });
-                            onRefresh?.();
-                          } catch (err) {
-                            setFeedback({
-                              type: 'err',
-                              text: err instanceof Error ? err.message : 'Verification failed.',
-                            });
-                          }
-                        }}
-                        className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800"
-                      >
-                        Verify Guardian
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!adminId) return;
-                          try {
-                            await verifyGuardianByAdmin({
-                              adminId,
-                              guardianUid: selectedGuardian.uid,
-                              status: 'rejected',
-                            });
-                            setSelectedGuardian({ ...selectedGuardian, verificationStatus: 'rejected' });
-                            setFeedback({ type: 'ok', text: `Guardian ${selectedGuardian.fullName} rejected.` });
-                            onRefresh?.();
-                          } catch (err) {
-                            setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Action failed.' });
-                          }
-                        }}
-                        className="px-3 py-1.5 text-xs font-semibold text-rose-700 border border-rose-300 rounded-lg hover:bg-rose-50"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <div>
-                      <span className="text-slate-500 block">Area</span>
-                      <strong className="text-[#063B37]">{selectedGuardian.area || '—'}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">City</span>
-                      <strong className="text-[#063B37]">{selectedGuardian.city || '—'}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">Blocked Tutors</span>
-                      <strong className="text-[#063B37]">{selectedGuardian.blockedTutorIds?.length ?? 0}</strong>
-                    </div>
-                  </div>
-
-                  <div className="pt-4 border-t border-slate-200">
-                    <p className="text-xs font-bold text-[#063B37] mb-2">Private Contact Info (Admin Only)</p>
-                    {loadingGuardianDetails ? (
-                      <p className="text-xs text-slate-500">Loading private contact details...</p>
-                    ) : selectedGuardianContact ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                        <div>
-                          <span className="text-slate-500 block">Contact No</span>
-                          <strong className="font-mono text-[#063B37]">{selectedGuardianContact.phoneNumber}</strong>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block">Email</span>
-                          <strong className="text-[#063B37]">{selectedGuardianContact.email}</strong>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block">Address</span>
-                          <strong className="text-[#063B37]">
-                            {selectedGuardianContact.currentLocation || selectedGuardianContact.address || '—'}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block">Emergency Contact</span>
-                          <strong className="text-[#063B37]">
-                            {selectedGuardianContact.emergencyContactName || '—'}
-                            {selectedGuardianContact.emergencyContactPhone
-                              ? ` (${selectedGuardianContact.emergencyContactPhone})`
-                              : ''}
-                          </strong>
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-500">No private contact record found.</p>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          {subTab === 'guardian_verification' && renderGuardianVerificationSection()}
 
           {subTab === 'tutor_verification' && (
             <div className="space-y-5">
@@ -619,6 +657,9 @@ export function AdminSafetyPanel({
                   </div>
                 </div>
               )}
+
+              {/* Guardian Profiles & Verification directly below Tutor Profiles */}
+              {renderGuardianVerificationSection()}
             </div>
           )}
 
@@ -644,10 +685,33 @@ export function AdminSafetyPanel({
               >
                 <h3 className="text-lg font-bold text-[#063B37]">
                   {lang === 'bn'
-                    ? 'Configurable কমিশন, রিফান্ড ও গেটওয়ে সেটিংস'
-                    : 'Configurable Commission, Refund & Gateway Settings'}
+                    ? 'বিকাশ সেন্ড মানি নম্বর, কমিশন ও রিফান্ড সেটিংস'
+                    : 'bKash Send Money, Commission & Refund Settings'}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="md:col-span-2 bg-[#E6F4F2] border border-[#B2DFDB] rounded-lg p-4 space-y-2">
+                    <label className="text-xs font-bold text-[#063B37] flex items-center gap-1.5">
+                      <Smartphone className="w-4 h-4 text-[#01796F]" />
+                      {lang === 'bn'
+                        ? 'অফিসিয়াল বিকাশ সেন্ড মানি নম্বর (সব ইউজার শুধু এই নম্বর দেখবে)'
+                        : 'Official bKash Send Money Number (Shown to Users)'}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={32}
+                      value={draftSettings.bkashSendMoneyNumber || ''}
+                      onChange={(e) =>
+                        setDraftSettings({ ...draftSettings, bkashSendMoneyNumber: e.target.value })
+                      }
+                      placeholder="01XXXXXXXXX"
+                      className="w-full max-w-md px-3 py-2 text-sm border border-[#B2DFDB] bg-white rounded-lg font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-[#01796F]"
+                    />
+                    <p className="text-[11px] text-[#063B37]/80">
+                      {lang === 'bn'
+                        ? 'অন্য কোনো পেমেন্ট একাউন্ট / অনলাইন গেটওয়ে ব্যবহার করা হবে না। ইউজাররা Send Money করে শুধু TrxID দিবে, যা শুধু Admin দেখবেন।'
+                        : 'No online payment account/gateway is used. Users send money to this number and submit only TrxID, visible to Admin only.'}
+                    </p>
+                  </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Tutor Media Fee (%)
@@ -745,22 +809,13 @@ export function AdminSafetyPanel({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Payment Gateway Status
+                      {lang === 'bn' ? 'পেমেন্ট পদ্ধতি' : 'Payment Mode'}
                     </label>
-                    <select
-                      value={draftSettings.paymentGatewayStatus}
-                      onChange={(e) =>
-                        setDraftSettings({
-                          ...draftSettings,
-                          paymentGatewayStatus: e.target.value as SystemSettingsDoc['paymentGatewayStatus'],
-                        })
-                      }
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                    >
-                      <option value="integration_pending">Integration Pending (No Credentials)</option>
-                      <option value="sandbox">Sandbox</option>
-                      <option value="live">Live</option>
-                    </select>
+                    <div className="px-3 py-2 text-xs font-semibold text-[#01796F] bg-[#E6F4F2] border border-[#B2DFDB] rounded-lg">
+                      {lang === 'bn'
+                        ? 'শুধু বিকাশ সেন্ড মানি (অনলাইন গেটওয়ে বন্ধ)'
+                        : 'bKash Send Money Only (Online Gateway Off)'}
+                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -805,23 +860,30 @@ export function AdminSafetyPanel({
                 </button>
               </form>
 
-              {/* Offline Payment Verification Queue */}
+              {/* bKash Transaction ID Verification Queue (Admin Only) */}
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-200">
-                  <h4 className="text-sm font-bold text-[#063B37]">
-                    {lang === 'bn' ? 'অফলাইন পেমেন্ট যাচাই তালিকা' : 'Offline Payment Verification Queue'}
+                <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold text-[#063B37] flex items-center gap-2">
+                    <Lock className="w-4 h-4 text-[#01796F]" />
+                    {lang === 'bn'
+                      ? 'বিকাশ Transaction ID (TrxID) যাচাই তালিকা (শুধু Admin)'
+                      : 'bKash Transaction ID (TrxID) Verification Queue (Admin Only)'}
                   </h4>
+                  <span className="text-xs font-mono text-slate-600">
+                    {pendingPaymentCount} pending · {payments.length} total
+                  </span>
                 </div>
                 {payments.length === 0 ? (
                   <div className="px-6 py-8 text-center text-sm text-slate-500">
-                    {lang === 'bn' ? 'কোনো পেমেন্ট রেকর্ড নেই।' : 'No payment records yet.'}
+                    {lang === 'bn' ? 'কোনো TrxID এখনো জমা হয়নি।' : 'No bKash Transaction IDs submitted yet.'}
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">
                       <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
                         <tr>
-                          <th className="px-4 py-3">TrxID</th>
+                          <th className="px-4 py-3">TrxID (Admin Only)</th>
+                          <th className="px-4 py-3">{lang === 'bn' ? 'প্রেরক / ধরন' : 'Payer / Fee'}</th>
                           <th className="px-4 py-3 text-right">Amount</th>
                           <th className="px-4 py-3">Status</th>
                           <th className="px-4 py-3 text-right">Action</th>
@@ -830,14 +892,40 @@ export function AdminSafetyPanel({
                       <tbody className="divide-y divide-slate-100">
                         {payments.map((p) => (
                           <tr key={p.paymentId}>
-                            <td className="px-4 py-3 font-mono text-xs">{p.transactionId}</td>
-                            <td className="px-4 py-3 text-right font-mono tabular-nums">
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono text-xs font-bold text-[#063B37]">
+                                  {p.transactionId}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyTrxId(p.transactionId)}
+                                  className="p-1 text-slate-400 hover:text-[#01796F] rounded"
+                                  title="Copy TrxID"
+                                >
+                                  {copiedTrxId === p.transactionId ? (
+                                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-xs text-slate-600">
+                              <div className="font-semibold text-[#063B37] capitalize">
+                                {p.payerRole} · {p.feeType.replace(/_/g, ' ')}
+                              </div>
+                              <div className="font-mono text-[11px] text-slate-500">
+                                {p.tuitionId}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#063B37]">
                               {p.amount.toLocaleString()} BDT
                             </td>
                             <td className="px-4 py-3">
                               <StatusBadge status={p.status} lang={lang} />
                             </td>
-                            <td className="px-4 py-3 text-right space-x-2">
+                            <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
                               {p.status === 'pending_verification' && (
                                 <>
                                   <button

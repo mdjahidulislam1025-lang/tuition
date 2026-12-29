@@ -457,6 +457,7 @@
         "walletAdjustmentEnabled": { "type": "boolean" },
         "refundEligibilityNote": { "type": "string", "maxLength": 600 },
         "paymentGatewayStatus": { "type": "string", "enum": ["integration_pending", "sandbox", "live"] },
+        "bkashSendMoneyNumber": { "type": "string", "maxLength": 32 },
         "evidenceRetentionDays": { "type": "number" },
         "activePolicyVersion": { "type": "string", "maxLength": 32 },
         "updatedBy": { "type": "string", "maxLength": 128 },
