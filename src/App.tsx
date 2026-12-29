@@ -44,7 +44,12 @@ import {
 
 type ActiveRoute = 'home' | 'policies' | 'guardian' | 'tutor' | 'admin';
 
-const ADMIN_EMAILS = ['mdjahidulislam1025@gmail.com', 'ambikapaul46@gmail.com'];
+const ADMIN_EMAILS = [
+  'mdjahidulislam1025@gmail.com',
+  'ambikapaul46@gmail.com',
+  'joytudey2005@gmail.com',
+  'aoyontochowdhury@gmail.com',
+];
 
 function isVerifiedAdminEmail(user: User): boolean {
   return Boolean(user.emailVerified && user.email && ADMIN_EMAILS.includes(user.email.toLowerCase()));
