@@ -154,7 +154,16 @@ export function TutorProfilePanel({ lang, userId }: TutorProfilePanelProps) {
             : 'Tutor profile updated successfully.',
       });
     } catch (err) {
-      setStatus({ type: 'err', text: err instanceof Error ? err.message : 'Update failed.' });
+      let msg = err instanceof Error ? err.message : 'Update failed.';
+      if (msg.startsWith('{') && msg.includes('"error"')) {
+        try {
+          const parsed = JSON.parse(msg) as { error?: string };
+          if (parsed.error) msg = parsed.error;
+        } catch {
+          // keep msg
+        }
+      }
+      setStatus({ type: 'err', text: msg.slice(0, 200) });
     } finally {
       setSaving(false);
     }
@@ -232,14 +241,24 @@ export function TutorProfilePanel({ lang, userId }: TutorProfilePanelProps) {
                   {lang === 'bn' ? 'Student ID (গোপন)' : 'Student ID (Private)'}
                 </p>
                 {studentIdUrl && (
-                  <a
-                    href={studentIdUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-block text-xs font-semibold text-[#01796F] hover:underline"
-                  >
-                    {lang === 'bn' ? 'সংযুক্ত ফাইল দেখুন' : 'View uploaded ID'}
-                  </a>
+                  <div className="space-y-1">
+                    {studentIdUrl.startsWith('data:image/') && (
+                      <img
+                        src={studentIdUrl}
+                        alt="Student ID"
+                        className="w-full max-w-[180px] rounded-lg border border-slate-200 object-cover"
+                      />
+                    )}
+                    <a
+                      href={studentIdUrl}
+                      download={studentIdUrl.startsWith('data:application/pdf') ? 'student-id.pdf' : 'student-id.jpg'}
+                      target={studentIdUrl.startsWith('data:') ? undefined : '_blank'}
+                      rel="noreferrer"
+                      className="inline-block text-xs font-semibold text-[#01796F] hover:underline"
+                    >
+                      {lang === 'bn' ? 'সংযুক্ত ফাইল ডাউনলোড / দেখুন' : 'Download / View uploaded ID'}
+                    </a>
+                  </div>
                 )}
                 <input
                   type="file"

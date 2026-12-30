@@ -43,6 +43,8 @@ import type {
   Language,
   PaymentDoc,
   RefundRequestDoc,
+  TuitionApplicationDoc,
+  TuitionPostDoc,
   TutorProfileDoc,
 } from '../types/tuition';
 import { StatusBadge } from './StatusBadge';
@@ -65,6 +67,8 @@ interface AdminDashboardOverviewProps {
   tutorProfiles: TutorProfileDoc[];
   guardianProfiles: GuardianProfileDoc[];
   activeTuitions: ActiveTuitionDoc[];
+  tuitionPosts?: TuitionPostDoc[];
+  tuitionApplications?: TuitionApplicationDoc[];
   payments: PaymentDoc[];
   refunds: RefundRequestDoc[];
   complaints: ComplaintDoc[];
@@ -112,6 +116,8 @@ export function AdminDashboardOverview({
   tutorProfiles,
   guardianProfiles,
   activeTuitions,
+  tuitionPosts = [],
+  tuitionApplications = [],
   payments,
   refunds,
   complaints,
@@ -133,6 +139,8 @@ export function AdminDashboardOverview({
   const pendingPayments = payments.filter((p) => p.status === 'pending_verification');
   const totalVerifiedFee = verifiedPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
   const openEmergencies = emergencies.filter((e) => e.status === 'open');
+  const openPostsCount = tuitionPosts.filter((p) => p.status === 'open').length;
+  const pendingApplications = tuitionApplications.filter((a) => a.status === 'pending');
   const pendingRefunds = refunds.filter(
     (r) => r.status === 'refund_requested' || r.status === 'under_review'
   );
@@ -263,6 +271,30 @@ export function AdminDashboardOverview({
       });
     });
 
+    tuitionApplications.slice(0, 5).forEach((a) => {
+      const tutorName = tutorProfiles.find((t) => t.uid === a.tutorId)?.fullName || a.tutorId;
+      const postTitle = tuitionPosts.find((p) => p.postId === a.postId)?.title || a.postId;
+      items.push({
+        id: `app_${a.applicationId}`,
+        title: lang === 'bn' ? 'শিক্ষক আগ্রহ প্রকাশ করেছেন' : 'Teacher Expressed Interest',
+        subtitle: `${tutorName} → ${postTitle}`,
+        ms: toMillis(a.createdAt),
+        tone: 'emerald',
+        tab: 'tuition_management',
+      });
+    });
+
+    tuitionPosts.slice(0, 4).forEach((p) => {
+      items.push({
+        id: `post_${p.postId}`,
+        title: lang === 'bn' ? 'নতুন টিউশন পোস্ট' : 'New Tuition Posted',
+        subtitle: `${p.title} · ৳${Number(p.monthlySalary).toLocaleString()}`,
+        ms: toMillis(p.createdAt),
+        tone: 'pine',
+        tab: 'tuition_management',
+      });
+    });
+
     auditLogs.slice(0, 4).forEach((l) => {
       items.push({
         id: `l_${l.logId}`,
@@ -275,7 +307,7 @@ export function AdminDashboardOverview({
     });
 
     return items.sort((a, b) => b.ms - a.ms).slice(0, 5);
-  }, [guardianProfiles, tutorProfiles, payments, emergencies, complaints, auditLogs, lang]);
+  }, [guardianProfiles, tutorProfiles, tuitionPosts, tuitionApplications, payments, emergencies, complaints, auditLogs, lang]);
 
   const pendingQueue = useMemo(() => {
     const queue: Array<{
@@ -285,6 +317,18 @@ export function AdminDashboardOverview({
       tone: 'pine' | 'emerald' | 'amber' | 'violet' | 'rose';
       onReview: () => void;
     }> = [];
+
+    pendingApplications.slice(0, 2).forEach((a) => {
+      const tutorName = tutorProfiles.find((t) => t.uid === a.tutorId)?.fullName || a.tutorId;
+      const postTitle = tuitionPosts.find((p) => p.postId === a.postId)?.title || a.postId;
+      queue.push({
+        id: `pa_${a.applicationId}`,
+        title: lang === 'bn' ? 'শিক্ষকের আগ্রহ (Review)' : 'Interested Teacher',
+        subtitle: `${tutorName} · ${postTitle}`,
+        tone: 'emerald',
+        onReview: () => onNavigate('tuition_management'),
+      });
+    });
 
     pendingTutors.slice(0, 3).forEach((t) => {
       queue.push({
@@ -340,9 +384,12 @@ export function AdminDashboardOverview({
   }, [
     pendingTutors,
     pendingGuardians,
+    pendingApplications,
     pendingPayments,
     pendingRefunds,
     pendingContacts,
+    tutorProfiles,
+    tuitionPosts,
     lang,
     onInspectTutor,
     onInspectGuardian,
@@ -493,13 +540,13 @@ export function AdminDashboardOverview({
           </div>
           <div className="min-w-0">
             <p className="text-2xl font-extrabold font-mono tabular-nums text-[#063B37] leading-tight">
-              {activeTuitions.length.toLocaleString()}
+              {openPostsCount + activeTuitions.length}
             </p>
             <p className="text-xs font-semibold text-rose-950 mt-0.5 truncate">
-              {lang === 'bn' ? 'চলমান টিউশন' : 'Active Tuitions'}
+              {lang === 'bn' ? 'টিউশন পোস্ট ও চলমান' : 'Tuitions & Posts'}
             </p>
             <p className="text-[11px] font-medium text-rose-700 mt-0.5 tabular-nums truncate">
-              {openEmergencies.length} {lang === 'bn' ? 'জরুরি রিপোর্ট' : 'open alerts'}
+              {pendingApplications.length} {lang === 'bn' ? 'জন শিক্ষক আগ্রহী' : 'interested'}
             </p>
           </div>
         </button>

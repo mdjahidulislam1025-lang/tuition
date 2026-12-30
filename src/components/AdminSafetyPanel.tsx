@@ -41,6 +41,7 @@ import {
   saveSystemSettings,
   updateComplaintByAdmin,
   updateEmergencyByAdmin,
+  updateTuitionApplicationByAdmin,
   verifyGuardianByAdmin,
   verifyPaymentByAdmin,
   verifyTutorByAdmin,
@@ -62,6 +63,8 @@ import type {
   RefundCalculationBase,
   RefundRequestDoc,
   SystemSettingsDoc,
+  TuitionApplicationDoc,
+  TuitionPostDoc,
   TutorProfileDoc,
 } from '../types/tuition';
 import { AdminDashboardOverview } from './AdminDashboardOverview';
@@ -101,6 +104,8 @@ interface AdminSafetyPanelProps {
   tutorProfiles: TutorProfileDoc[];
   guardianProfiles: GuardianProfileDoc[];
   activeTuitions?: ActiveTuitionDoc[];
+  tuitionPosts?: TuitionPostDoc[];
+  tuitionApplications?: TuitionApplicationDoc[];
   payments: PaymentDoc[];
   refunds: RefundRequestDoc[];
   complaints: ComplaintDoc[];
@@ -135,6 +140,8 @@ export function AdminSafetyPanel({
   tutorProfiles,
   guardianProfiles,
   activeTuitions = [],
+  tuitionPosts = [],
+  tuitionApplications = [],
   payments,
   refunds,
   complaints,
@@ -352,12 +359,14 @@ export function AdminSafetyPanel({
   const pendingGuardianCount = guardianProfiles.filter((g) => g.verificationStatus === 'pending').length;
   const openEmergencyCount = emergencies.filter((e) => e.status === 'open').length;
   const pendingContactCount = contactApprovals.filter((a) => a.status === 'pending_admin').length;
+  const pendingApplicationCount = tuitionApplications.filter((a) => a.status === 'pending').length;
   const totalPendingAlerts =
     pendingTutorCount +
     pendingGuardianCount +
     pendingPaymentCount +
     pendingRefundCount +
     pendingContactCount +
+    pendingApplicationCount +
     openEmergencyCount;
 
   const totalRefundAmount = refunds
@@ -528,14 +537,36 @@ export function AdminSafetyPanel({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
             <div>
-              <span className="text-slate-500 block">Area</span>
-              <strong className="text-[#063B37]">{selectedGuardian.area || '—'}</strong>
+              <span className="text-slate-500 block">Student Name</span>
+              <strong className="text-[#063B37]">{selectedGuardian.studentName || '—'}</strong>
             </div>
             <div>
-              <span className="text-slate-500 block">City</span>
-              <strong className="text-[#063B37]">{selectedGuardian.city || '—'}</strong>
+              <span className="text-slate-500 block">Class</span>
+              <strong className="text-[#063B37]">{selectedGuardian.studentClass || '—'}</strong>
+            </div>
+            <div>
+              <span className="text-slate-500 block">Preferred Time</span>
+              <strong className="text-[#063B37]">{selectedGuardian.preferredTime || '—'}</strong>
+            </div>
+            <div>
+              <span className="text-slate-500 block">Days</span>
+              <strong className="text-[#063B37]">{selectedGuardian.daysPerWeek || '—'}</strong>
+            </div>
+            <div>
+              <span className="text-slate-500 block">Salary (BDT)</span>
+              <strong className="font-mono text-[#063B37]">
+                {selectedGuardian.monthlySalary
+                  ? `৳${Number(selectedGuardian.monthlySalary).toLocaleString()}/month`
+                  : '—'}
+              </strong>
+            </div>
+            <div>
+              <span className="text-slate-500 block">Area / City</span>
+              <strong className="text-[#063B37]">
+                {[selectedGuardian.area, selectedGuardian.city].filter(Boolean).join(', ') || '—'}
+              </strong>
             </div>
             <div>
               <span className="text-slate-500 block">Blocked Tutors</span>
@@ -550,15 +581,21 @@ export function AdminSafetyPanel({
             ) : selectedGuardianContact ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-500 block">Contact No</span>
-                  <strong className="font-mono text-[#063B37]">{selectedGuardianContact.phoneNumber}</strong>
+                  <span className="text-slate-500 block">Mobile Number</span>
+                  <strong className="font-mono text-[#063B37]">{selectedGuardianContact.phoneNumber || '—'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">WhatsApp Number</span>
+                  <strong className="font-mono text-[#063B37]">
+                    {selectedGuardianContact.whatsappNumber || '—'}
+                  </strong>
                 </div>
                 <div>
                   <span className="text-slate-500 block">Email</span>
-                  <strong className="text-[#063B37]">{selectedGuardianContact.email}</strong>
+                  <strong className="text-[#063B37]">{selectedGuardianContact.email || '—'}</strong>
                 </div>
-                <div>
-                  <span className="text-slate-500 block">Address</span>
+                <div className="sm:col-span-2 lg:col-span-2">
+                  <span className="text-slate-500 block">Correct Location</span>
                   <strong className="text-[#063B37]">
                     {selectedGuardianContact.currentLocation || selectedGuardianContact.address || '—'}
                   </strong>
@@ -690,7 +727,15 @@ export function AdminSafetyPanel({
           <span className="flex-1 text-left">
             {lang === 'bn' ? 'টিউশন ম্যানেজমেন্ট' : 'Tuition Management'}
           </span>
-          <span className="font-mono text-[11px] opacity-80">{activeTuitions.length}</span>
+          {pendingApplicationCount > 0 ? (
+            <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-amber-500 text-white">
+              {pendingApplicationCount}
+            </span>
+          ) : (
+            <span className="font-mono text-[11px] opacity-80">
+              {tuitionPosts.length + activeTuitions.length}
+            </span>
+          )}
         </button>
 
         {/* Safety & Policy Management Group */}
@@ -963,6 +1008,14 @@ export function AdminSafetyPanel({
                   </button>
                   <button
                     type="button"
+                    onClick={() => navigateTo('tuition_management')}
+                    className="w-full flex items-center justify-between px-2 py-1.5 text-xs hover:bg-slate-50 rounded-lg"
+                  >
+                    <span>Interested Teachers</span>
+                    <strong className="font-mono text-amber-600">{pendingApplicationCount}</strong>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => navigateTo('payment_policy')}
                     className="w-full flex items-center justify-between px-2 py-1.5 text-xs hover:bg-slate-50 rounded-lg"
                   >
@@ -1073,6 +1126,8 @@ export function AdminSafetyPanel({
               tutorProfiles={tutorProfiles}
               guardianProfiles={guardianProfiles}
               activeTuitions={activeTuitions}
+              tuitionPosts={tuitionPosts}
+              tuitionApplications={tuitionApplications}
               payments={payments}
               refunds={refunds}
               complaints={complaints}
@@ -1086,54 +1141,257 @@ export function AdminSafetyPanel({
           )}
 
           {subTab === 'tuition_management' && (
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-                <h3 className="text-base font-bold text-[#063B37]">
-                  {lang === 'bn' ? 'চলমান টিউশন তালিকা' : 'Active Tuitions Management'}
-                </h3>
-                <span className="text-xs font-mono tabular-nums text-slate-500">
-                  {activeTuitions.length} total
-                </span>
+            <div className="space-y-6">
+              {/* 1. Interested Teachers / Tuition Applications (Admin Only) */}
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-[#063B37]">
+                      {lang === 'bn'
+                        ? 'আগ্রহী শিক্ষক তালিকা (Interested Teachers)'
+                        : 'Interested Teachers / Tuition Applications'}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {lang === 'bn'
+                        ? 'কোন নিবন্ধিত শিক্ষক কোন টিউশন পোস্টে আগ্রহ দেখিয়েছেন তা শুধু Admin দেখতে ও সিদ্ধান্ত নিতে পারবেন।'
+                        : 'Only Admin can see which registered teacher expressed interest in which tuition post and take action.'}
+                    </p>
+                  </div>
+                  <span className="text-xs font-mono tabular-nums text-slate-600">
+                    {pendingApplicationCount} pending · {tuitionApplications.length} total
+                  </span>
+                </div>
+                {tuitionApplications.length === 0 ? (
+                  <div className="px-6 py-10 text-center text-sm text-slate-500">
+                    {lang === 'bn'
+                      ? 'এখনো কোনো শিক্ষক কোনো টিউশন পোস্টে আগ্রহ প্রকাশ করেননি।'
+                      : 'No teachers have expressed interest in any tuition post yet.'}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {tuitionApplications.map((app) => {
+                      const tutor = tutorProfiles.find((t) => t.uid === app.tutorId);
+                      const post = tuitionPosts.find((p) => p.postId === app.postId);
+                      return (
+                        <div key={app.applicationId} className="p-5 space-y-3">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-bold text-[#063B37]">
+                                  {tutor?.fullName || app.tutorId}
+                                </p>
+                                {tutor && (
+                                  <StatusBadge status={tutor.verificationStatus} lang={lang} />
+                                )}
+                              </div>
+                              <p className="text-xs text-slate-600">
+                                {tutor
+                                  ? [tutor.university, tutor.department].filter(Boolean).join(' · ')
+                                  : `Tutor UID: ${app.tutorId}`}
+                              </p>
+                              <p className="text-xs font-semibold text-[#01796F]">
+                                {post
+                                  ? `${post.title} · ${post.studentClass} · ${post.area} · ৳${Number(post.monthlySalary || 0).toLocaleString()}/mo`
+                                  : `Post ID: ${app.postId}`}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <StatusBadge status={app.status} lang={lang} />
+                              {tutor && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleInspectTutor(tutor)}
+                                  className="px-3 py-1.5 text-xs font-semibold text-[#01796F] border border-[#B2DFDB] bg-[#E6F4F2] rounded-lg hover:bg-[#CDEAE6]"
+                                >
+                                  {lang === 'bn' ? 'টিউটর দেখুন' : 'Inspect Tutor'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {app.coverNote && (
+                            <p className="text-xs text-slate-700 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
+                              {app.coverNote}
+                            </p>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            {(['shortlisted', 'accepted', 'rejected'] as const).map((nextStatus) => (
+                              <button
+                                key={nextStatus}
+                                type="button"
+                                disabled={app.status === nextStatus || !adminId}
+                                onClick={async () => {
+                                  if (!adminId) return;
+                                  try {
+                                    await updateTuitionApplicationByAdmin({
+                                      adminId,
+                                      applicationId: app.applicationId,
+                                      status: nextStatus,
+                                    });
+                                    setFeedback({
+                                      type: 'ok',
+                                      text: `Application ${app.applicationId} marked as ${nextStatus}.`,
+                                    });
+                                    onRefresh?.();
+                                  } catch (err) {
+                                    setFeedback({
+                                      type: 'err',
+                                      text: err instanceof Error ? err.message : 'Failed to update application.',
+                                    });
+                                  }
+                                }}
+                                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors disabled:opacity-40 ${
+                                  nextStatus === 'accepted'
+                                    ? 'bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800'
+                                    : nextStatus === 'shortlisted'
+                                      ? 'bg-[#E6F4F2] text-[#01796F] border-[#B2DFDB] hover:bg-[#CDEAE6]'
+                                      : 'bg-white text-rose-700 border-rose-300 hover:bg-rose-50'
+                                }`}
+                              >
+                                {nextStatus === 'shortlisted'
+                                  ? lang === 'bn' ? 'শর্টলিস্ট' : 'Shortlist'
+                                  : nextStatus === 'accepted'
+                                    ? lang === 'bn' ? 'অনুমোদন (Accept)' : 'Accept'
+                                    : lang === 'bn' ? 'প্রত্যাখ্যান' : 'Reject'}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-              {activeTuitions.length === 0 ? (
-                <div className="px-6 py-12 text-center text-sm text-slate-500">
-                  {lang === 'bn'
-                    ? 'কোনো সক্রিয় টিউশন রেকর্ড এখনো তৈরি হয়নি।'
-                    : 'No active tuitions recorded in Firestore yet.'}
+
+              {/* 2. All Guardian Tuition Posts */}
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                  <h3 className="text-base font-bold text-[#063B37]">
+                    {lang === 'bn' ? 'সকল অভিভাবকের টিউশন পোস্ট' : 'All Guardian Tuition Posts'}
+                  </h3>
+                  <span className="text-xs font-mono tabular-nums text-slate-500">
+                    {tuitionPosts.length} total
+                  </span>
                 </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-left">
-                    <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
-                      <tr>
-                        <th className="px-5 py-3">Tuition</th>
-                        <th className="px-5 py-3 text-right">Monthly Salary</th>
-                        <th className="px-5 py-3">Payment Status</th>
-                        <th className="px-5 py-3">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {activeTuitions.map((t) => (
-                        <tr key={t.tuitionId} className="hover:bg-slate-50/70">
-                          <td className="px-5 py-3">
-                            <p className="font-semibold text-[#063B37]">{t.title}</p>
-                            <p className="text-xs font-mono text-slate-500">{t.tuitionId}</p>
-                          </td>
-                          <td className="px-5 py-3 text-right font-mono tabular-nums font-semibold text-[#063B37]">
-                            ৳{Number(t.monthlyTuitionSalary || 0).toLocaleString()}
-                          </td>
-                          <td className="px-5 py-3 text-xs capitalize text-slate-600">
-                            {t.guardianPaidStatus}
-                          </td>
-                          <td className="px-5 py-3">
-                            <StatusBadge status={t.status} lang={lang} />
-                          </td>
+                {tuitionPosts.length === 0 ? (
+                  <div className="px-6 py-10 text-center text-sm text-slate-500">
+                    {lang === 'bn'
+                      ? 'এখনো কোনো টিউশন পোস্ট তৈরি হয়নি।'
+                      : 'No guardian tuition posts created yet.'}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
+                        <tr>
+                          <th className="px-5 py-3">Post / Class</th>
+                          <th className="px-5 py-3">Guardian</th>
+                          <th className="px-5 py-3">Schedule</th>
+                          <th className="px-5 py-3 text-right">Salary</th>
+                          <th className="px-5 py-3 text-center">Interested</th>
+                          <th className="px-5 py-3">Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {tuitionPosts.map((post) => {
+                          const guardian = guardianProfiles.find((g) => g.uid === post.guardianId);
+                          const interestCount = tuitionApplications.filter((a) => a.postId === post.postId).length;
+                          return (
+                            <tr key={post.postId} className="hover:bg-slate-50/70">
+                              <td className="px-5 py-3">
+                                <p className="font-semibold text-[#063B37]">{post.title}</p>
+                                <p className="text-xs text-slate-500">
+                                  {post.studentClass} · {post.area}
+                                </p>
+                              </td>
+                              <td className="px-5 py-3 text-xs">
+                                {guardian ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleInspectGuardian(guardian)}
+                                    className="font-semibold text-[#01796F] hover:underline"
+                                  >
+                                    {guardian.fullName}
+                                  </button>
+                                ) : (
+                                  <span className="font-mono text-slate-500">{post.guardianId}</span>
+                                )}
+                              </td>
+                              <td className="px-5 py-3 text-xs text-slate-600">
+                                <div>{post.preferredTime || '—'}</div>
+                                <div className="text-slate-500">
+                                  {post.daysLabel || `${post.weeklyClassCount} days/week`}
+                                </div>
+                              </td>
+                              <td className="px-5 py-3 text-right font-mono tabular-nums font-semibold text-[#063B37]">
+                                ৳{Number(post.monthlySalary || 0).toLocaleString()}
+                              </td>
+                              <td className="px-5 py-3 text-center font-mono font-bold text-[#01796F]">
+                                {interestCount}
+                              </td>
+                              <td className="px-5 py-3">
+                                <StatusBadge status={post.status} lang={lang} />
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Active Tuitions Management */}
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                  <h3 className="text-base font-bold text-[#063B37]">
+                    {lang === 'bn' ? 'চলমান টিউশন তালিকা' : 'Active Tuitions Management'}
+                  </h3>
+                  <span className="text-xs font-mono tabular-nums text-slate-500">
+                    {activeTuitions.length} total
+                  </span>
                 </div>
-              )}
+                {activeTuitions.length === 0 ? (
+                  <div className="px-6 py-12 text-center text-sm text-slate-500">
+                    {lang === 'bn'
+                      ? 'কোনো সক্রিয় টিউশন রেকর্ড এখনো তৈরি হয়নি।'
+                      : 'No active tuitions recorded in Firestore yet.'}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
+                        <tr>
+                          <th className="px-5 py-3">Tuition</th>
+                          <th className="px-5 py-3 text-right">Monthly Salary</th>
+                          <th className="px-5 py-3">Payment Status</th>
+                          <th className="px-5 py-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {activeTuitions.map((t) => (
+                          <tr key={t.tuitionId} className="hover:bg-slate-50/70">
+                            <td className="px-5 py-3">
+                              <p className="font-semibold text-[#063B37]">{t.title}</p>
+                              <p className="text-xs font-mono text-slate-500">{t.tuitionId}</p>
+                            </td>
+                            <td className="px-5 py-3 text-right font-mono tabular-nums font-semibold text-[#063B37]">
+                              ৳{Number(t.monthlyTuitionSalary || 0).toLocaleString()}
+                            </td>
+                            <td className="px-5 py-3 text-xs capitalize text-slate-600">
+                              {t.guardianPaidStatus}
+                            </td>
+                            <td className="px-5 py-3">
+                              <StatusBadge status={t.status} lang={lang} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -1275,10 +1533,29 @@ export function AdminSafetyPanel({
                           </div>
                         )}
                         {selectedIdUrl && (
-                          <div>
-                            <span className="text-slate-500 block">Student ID Card</span>
-                            <a href={selectedIdUrl} target="_blank" rel="noreferrer" className="text-[#01796F] font-semibold hover:underline">
-                              Open Uploaded Student ID →
+                          <div className="sm:col-span-2">
+                            <span className="text-slate-500 block mb-1">Student ID Card</span>
+                            {selectedIdUrl.startsWith('data:image/') && (
+                              <img
+                                src={selectedIdUrl}
+                                alt="Student ID"
+                                className="max-w-xs w-full rounded-lg border border-slate-200 mb-1.5 object-contain bg-slate-50"
+                              />
+                            )}
+                            <a
+                              href={selectedIdUrl}
+                              download={
+                                selectedIdUrl.startsWith('data:application/pdf')
+                                  ? `${selectedTutor.uid}_student_id.pdf`
+                                  : `${selectedTutor.uid}_student_id.jpg`
+                              }
+                              target={selectedIdUrl.startsWith('data:') ? undefined : '_blank'}
+                              rel="noreferrer"
+                              className="text-[#01796F] font-semibold hover:underline"
+                            >
+                              {selectedIdUrl.startsWith('data:')
+                                ? 'Download Student ID →'
+                                : 'Open Uploaded Student ID →'}
                             </a>
                           </div>
                         )}

@@ -132,10 +132,45 @@ export interface TutorProfileDoc {
 export interface GuardianProfileDoc {
   uid: string;
   fullName: string;
+  studentName?: string;
+  studentClass?: string;
+  preferredTime?: string;
+  daysPerWeek?: string;
+  monthlySalary?: number;
   area: string;
   city: string;
   blockedTutorIds?: string[];
   verificationStatus: VerificationStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface TuitionPostDoc {
+  postId: string;
+  guardianId: string;
+  title: string;
+  studentClass: string;
+  subjects?: string[];
+  area: string;
+  preferredTime?: string;
+  daysLabel?: string;
+  monthlySalary: number;
+  weeklyClassCount: number;
+  dailyClassDurationMinutes: number;
+  salaryPaymentDay?: number;
+  preferredTutorGender?: 'any' | 'female' | 'male';
+  status: 'open' | 'assigned' | 'closed' | 'cancelled';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface TuitionApplicationDoc {
+  applicationId: string;
+  postId: string;
+  guardianId: string;
+  tutorId: string;
+  coverNote?: string;
+  status: 'pending' | 'shortlisted' | 'accepted' | 'rejected' | 'withdrawn';
   createdAt?: unknown;
   updatedAt?: unknown;
 }

@@ -107,6 +107,22 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    function isValidUserFile(data, uid, fileId) {
+      return data.keys().hasAll([
+        'fileId', 'ownerUid', 'category', 'fileName', 'mimeType', 'dataUrl', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'fileId', 'ownerUid', 'category', 'fileName', 'mimeType', 'dataUrl', 'createdAt'
+      ]) &&
+      data.fileId == fileId &&
+      data.ownerUid == uid &&
+      data.category in ['tutor_photo', 'student_id', 'payment_receipt', 'evidence'] &&
+      isBoundedString(data.fileName, 1, 160) &&
+      data.mimeType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] &&
+      isBoundedString(data.dataUrl, 16, 650000) &&
+      data.createdAt is timestamp;
+    }
+
     function isValidTutorProfile(data, uid) {
       return data.keys().hasAll([
         'uid', 'fullName', 'gender', 'university', 'verificationStatus', 'createdAt', 'updatedAt'
@@ -155,11 +171,17 @@ service cloud.firestore {
         'uid', 'fullName', 'area', 'city', 'verificationStatus', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'uid', 'fullName', 'area', 'city', 'blockedTutorIds',
+        'uid', 'fullName', 'studentName', 'studentClass', 'preferredTime', 'daysPerWeek',
+        'monthlySalary', 'area', 'city', 'blockedTutorIds',
         'verificationStatus', 'createdAt', 'updatedAt'
       ]) &&
       data.uid == uid &&
       isBoundedString(data.fullName, 2, 120) &&
+      isValidOptionalString(data, 'studentName', 120) &&
+      isValidOptionalString(data, 'studentClass', 60) &&
+      isValidOptionalString(data, 'preferredTime', 80) &&
+      isValidOptionalString(data, 'daysPerWeek', 80) &&
+      (!('monthlySalary' in data) || (data.monthlySalary is number && data.monthlySalary > 0 && data.monthlySalary <= 500000)) &&
       isBoundedString(data.area, 2, 120) &&
       isBoundedString(data.city, 2, 80) &&
       (!('blockedTutorIds' in data) || isValidStringArray(data.blockedTutorIds, 50)) &&
@@ -176,6 +198,7 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'postId', 'guardianId', 'title', 'studentClass', 'subjects', 'area',
+        'preferredTime', 'daysLabel',
         'monthlySalary', 'weeklyClassCount', 'dailyClassDurationMinutes',
         'salaryPaymentDay', 'preferredTutorGender', 'status', 'createdAt', 'updatedAt'
       ]) &&
@@ -185,6 +208,8 @@ service cloud.firestore {
       isBoundedString(data.studentClass, 1, 60) &&
       (!('subjects' in data) || isValidStringArray(data.subjects, 15)) &&
       isBoundedString(data.area, 2, 120) &&
+      isValidOptionalString(data, 'preferredTime', 80) &&
+      isValidOptionalString(data, 'daysLabel', 80) &&
       data.monthlySalary is number && data.monthlySalary > 0 && data.monthlySalary <= 500000 &&
       data.weeklyClassCount is number && data.weeklyClassCount >= 1 && data.weeklyClassCount <= 7 &&
       data.dailyClassDurationMinutes is number && data.dailyClassDurationMinutes >= 30 && data.dailyClassDurationMinutes <= 480 &&
@@ -620,6 +645,17 @@ service cloud.firestore {
           (isAdmin() || isOwner(uid));
         allow delete: if false;
       }
+
+      // Strictly private uploaded files (compressed images / small PDFs stored in Firestore)
+      // Eliminates storage/unknown failures when Firebase Storage bucket is unavailable
+      match /files/{fileId} {
+        allow get: if isVerified() && isValidId(uid) && isValidId(fileId) && (isOwner(uid) || isAdmin());
+        allow list: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin());
+        allow create: if isVerified() && isValidId(uid) && isValidId(fileId) && isOwner(uid) &&
+          isValidUserFile(incoming(), uid, fileId) &&
+          incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
     }
 
     // Tutor Profiles (no phone numbers)
@@ -668,7 +704,8 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'fullName', 'area', 'city', 'blockedTutorIds', 'updatedAt'
+            'fullName', 'studentName', 'studentClass', 'preferredTime', 'daysPerWeek',
+            'monthlySalary', 'area', 'city', 'blockedTutorIds', 'updatedAt'
           ])
         )
       );
@@ -695,9 +732,9 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'title', 'studentClass', 'subjects', 'area', 'monthlySalary',
-            'weeklyClassCount', 'dailyClassDurationMinutes', 'salaryPaymentDay',
-            'preferredTutorGender', 'status', 'updatedAt'
+            'title', 'studentClass', 'subjects', 'area', 'preferredTime', 'daysLabel',
+            'monthlySalary', 'weeklyClassCount', 'dailyClassDurationMinutes',
+            'salaryPaymentDay', 'preferredTutorGender', 'status', 'updatedAt'
           ])
         )
       );

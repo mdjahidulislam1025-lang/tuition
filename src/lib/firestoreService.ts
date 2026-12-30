@@ -13,7 +13,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { getDownloadURL, ref } from 'firebase/storage';
 import { z } from 'zod';
 import { db, functions, handleFirestoreError, OperationType, storage } from './firebase';
 import type {
@@ -99,78 +99,199 @@ function assertDb() {
   return db;
 }
 
-export async function uploadPrivateEvidence(
-  uploaderId: string,
-  complaintId: string,
-  file: File
+type UserFileCategory = 'tutor_photo' | 'student_id' | 'payment_receipt' | 'evidence';
+
+function resolveMimeType(file: File): string {
+  const raw = (file.type || '').toLowerCase();
+  if (raw === 'image/jpg') return 'image/jpeg';
+  if (['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(raw)) return raw;
+  const lowerName = (file.name || '').toLowerCase();
+  if (lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) return 'image/jpeg';
+  if (lowerName.endsWith('.png')) return 'image/png';
+  if (lowerName.endsWith('.webp')) return 'image/webp';
+  if (lowerName.endsWith('.pdf')) return 'application/pdf';
+  return raw;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result);
+      else reject(new Error('Could not read file data.'));
+    };
+    reader.onerror = () => reject(new Error('Could not read selected file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function compressImageToDataUrl(
+  file: File,
+  maxDimension: number,
+  quality: number
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        URL.revokeObjectURL(objectUrl);
+        let { width, height } = img;
+        if (width <= 0 || height <= 0) {
+          reject(new Error('Invalid image dimensions.'));
+          return;
+        }
+        const scale = Math.min(1, maxDimension / Math.max(width, height));
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Image compression is not supported in this browser.'));
+          return;
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error('Failed to compress image.'));
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Could not load the selected image. Please choose a valid JPG, PNG, or WebP photo.'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+async function saveUserFileToFirestore(
+  uid: string,
+  category: UserFileCategory,
+  file: File,
+  maxDimension: number,
+  allowPdf: boolean
 ): Promise<{ storagePath: string; fileName: string; mimeType: string }> {
-  if (!storage) {
-    throw new Error('Firebase Storage is not configured yet.');
+  const firestore = assertDb();
+  const detectedMime = resolveMimeType(file);
+  const allowedMimes = allowPdf
+    ? ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+    : ['image/jpeg', 'image/png', 'image/webp'];
+
+  if (!allowedMimes.includes(detectedMime)) {
+    throw new Error(
+      allowPdf
+        ? 'File must be JPG, PNG, WebP, or PDF.'
+        : 'Photo must be a JPG, PNG, or WebP image.'
+    );
   }
   if (file.size > 10 * 1024 * 1024) {
     throw new Error('File must be under 10 MB.');
   }
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
-  const storagePath = `evidence/${uploaderId}/${complaintId}/${Date.now()}_${safeName}`;
-  const storageRef = ref(storage, storagePath);
-  await uploadBytes(storageRef, file, { contentType: file.type });
-  return { storagePath, fileName: safeName, mimeType: file.type || 'application/octet-stream' };
+
+  let dataUrl: string;
+  let storedMime: string;
+
+  if (detectedMime === 'application/pdf') {
+    if (file.size > 450 * 1024) {
+      throw new Error('PDF file must be under 450 KB. Please upload a photo (JPG/PNG) or smaller PDF.');
+    }
+    dataUrl = await readFileAsDataUrl(file);
+    storedMime = 'application/pdf';
+  } else {
+    dataUrl = await compressImageToDataUrl(file, maxDimension, 0.74);
+    if (dataUrl.length > 580000) {
+      dataUrl = await compressImageToDataUrl(file, Math.min(maxDimension, 720), 0.56);
+    }
+    if (dataUrl.length > 620000) {
+      dataUrl = await compressImageToDataUrl(file, 540, 0.45);
+    }
+    storedMime = 'image/jpeg';
+  }
+
+  if (dataUrl.length > 640000) {
+    throw new Error('Image is still too large after compression. Please pick a smaller image.');
+  }
+
+  const safeName = (file.name || 'upload.jpg').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
+  const fileId = makeId('fl');
+  try {
+    await setDoc(doc(firestore, 'users', uid, 'files', fileId), {
+      fileId,
+      ownerUid: uid,
+      category,
+      fileName: safeName,
+      mimeType: storedMime,
+      dataUrl,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `users/${uid}/files/${fileId}`);
+  }
+
+  return {
+    storagePath: `firestore-file:${uid}/${fileId}`,
+    fileName: safeName,
+    mimeType: storedMime,
+  };
+}
+
+export async function uploadPrivateEvidence(
+  uploaderId: string,
+  _complaintId: string,
+  file: File
+): Promise<{ storagePath: string; fileName: string; mimeType: string }> {
+  return saveUserFileToFirestore(uploaderId, 'evidence', file, 960, true);
 }
 
 export async function uploadPaymentReceipt(
   payerId: string,
-  tuitionId: string,
+  _tuitionId: string,
   file: File
 ): Promise<string> {
-  if (!storage) {
-    throw new Error('Firebase Storage is not configured yet.');
-  }
-  if (file.size > 10 * 1024 * 1024) {
-    throw new Error('Receipt file must be under 10 MB.');
-  }
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
-  const storagePath = `receipts/${payerId}/${tuitionId}/${Date.now()}_${safeName}`;
-  const storageRef = ref(storage, storagePath);
-  await uploadBytes(storageRef, file, { contentType: file.type });
-  return storagePath;
+  const saved = await saveUserFileToFirestore(payerId, 'payment_receipt', file, 960, true);
+  return saved.storagePath;
 }
 
 export async function uploadTutorPhoto(uid: string, file: File): Promise<string> {
-  if (!storage) {
-    throw new Error('Firebase Storage is not configured yet.');
-  }
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    throw new Error('Photo must be a JPG, PNG, or WebP image.');
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    throw new Error('Photo must be under 5 MB.');
-  }
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
-  const storagePath = `tutorPhotos/${uid}/${Date.now()}_${safeName}`;
-  const storageRef = ref(storage, storagePath);
-  await uploadBytes(storageRef, file, { contentType: file.type });
-  return storagePath;
+  const saved = await saveUserFileToFirestore(uid, 'tutor_photo', file, 480, false);
+  return saved.storagePath;
 }
 
 export async function uploadTutorStudentId(uid: string, file: File): Promise<string> {
-  if (!storage) {
-    throw new Error('Firebase Storage is not configured yet.');
-  }
-  if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)) {
-    throw new Error('Student ID must be JPG, PNG, WebP, or PDF.');
-  }
-  if (file.size > 10 * 1024 * 1024) {
-    throw new Error('Student ID file must be under 10 MB.');
-  }
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
-  const storagePath = `studentIds/${uid}/${Date.now()}_${safeName}`;
-  const storageRef = ref(storage, storagePath);
-  await uploadBytes(storageRef, file, { contentType: file.type });
-  return storagePath;
+  const saved = await saveUserFileToFirestore(uid, 'student_id', file, 960, true);
+  return saved.storagePath;
 }
 
 export async function getStorageFileUrl(storagePath: string): Promise<string | null> {
-  if (!storage || !storagePath) return null;
+  if (!storagePath) return null;
+  if (
+    storagePath.startsWith('data:') ||
+    storagePath.startsWith('https://') ||
+    storagePath.startsWith('http://')
+  ) {
+    return storagePath;
+  }
+  if (storagePath.startsWith('firestore-file:')) {
+    const rest = storagePath.slice('firestore-file:'.length);
+    const slashIdx = rest.indexOf('/');
+    if (slashIdx <= 0) return null;
+    const uid = rest.slice(0, slashIdx);
+    const fileId = rest.slice(slashIdx + 1);
+    if (!SAFE_ID_REGEX.test(uid) || !SAFE_ID_REGEX.test(fileId) || !db) return null;
+    try {
+      const snap = await getDoc(doc(db, 'users', uid, 'files', fileId));
+      if (!snap.exists()) return null;
+      const dataUrl = snap.data()?.dataUrl;
+      return typeof dataUrl === 'string' ? dataUrl : null;
+    } catch {
+      return null;
+    }
+  }
+  if (!storage) return null;
   try {
     return await getDownloadURL(ref(storage, storagePath));
   } catch {
@@ -829,3 +950,127 @@ export async function verifyPaymentByAdmin(params: {
     handleFirestoreError(error, OperationType.UPDATE, `payments/${params.paymentId}`);
   }
 }
+
+export const TuitionPostInputSchema = z.object({
+  title: z.string().min(4).max(140),
+  studentClass: z.string().min(1).max(60),
+  subjects: z.array(z.string().min(1).max(60)).max(15).optional(),
+  area: z.string().min(2).max(120),
+  preferredTime: z.string().max(80).optional(),
+  daysLabel: z.string().max(80).optional(),
+  monthlySalary: z.number().positive().max(500000),
+  weeklyClassCount: z.number().int().min(1).max(7),
+  dailyClassDurationMinutes: z.number().int().min(30).max(480),
+  preferredTutorGender: z.enum(['any', 'female', 'male']).optional(),
+});
+
+export async function createTuitionPost(params: {
+  guardianId: string;
+  title: string;
+  studentClass: string;
+  subjects?: string[];
+  area: string;
+  preferredTime?: string;
+  daysLabel?: string;
+  monthlySalary: number;
+  weeklyClassCount: number;
+  dailyClassDurationMinutes: number;
+  preferredTutorGender?: 'any' | 'female' | 'male';
+}): Promise<string> {
+  const parsed = TuitionPostInputSchema.parse(params);
+  const firestore = assertDb();
+  const postId = makeId('pst');
+  try {
+    await setDoc(doc(firestore, 'tuitionPosts', postId), {
+      postId,
+      guardianId: params.guardianId,
+      title: parsed.title.trim(),
+      studentClass: parsed.studentClass.trim(),
+      ...(parsed.subjects && parsed.subjects.length > 0 ? { subjects: parsed.subjects } : {}),
+      area: parsed.area.trim(),
+      ...(parsed.preferredTime?.trim() ? { preferredTime: parsed.preferredTime.trim() } : {}),
+      ...(parsed.daysLabel?.trim() ? { daysLabel: parsed.daysLabel.trim() } : {}),
+      monthlySalary: parsed.monthlySalary,
+      weeklyClassCount: parsed.weeklyClassCount,
+      dailyClassDurationMinutes: parsed.dailyClassDurationMinutes,
+      preferredTutorGender: parsed.preferredTutorGender || 'any',
+      status: 'open',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return postId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `tuitionPosts/${postId}`);
+  }
+}
+
+export async function updateTuitionPostStatus(params: {
+  postId: string;
+  status: 'open' | 'closed' | 'cancelled';
+}): Promise<void> {
+  const firestore = assertDb();
+  try {
+    await updateDoc(doc(firestore, 'tuitionPosts', params.postId), {
+      status: params.status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `tuitionPosts/${params.postId}`);
+  }
+}
+
+export async function applyToTuitionPost(params: {
+  postId: string;
+  guardianId: string;
+  tutorId: string;
+  coverNote?: string;
+}): Promise<string> {
+  const firestore = assertDb();
+  const safePost = params.postId.replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 56);
+  const safeTutor = params.tutorId.replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 56);
+  const applicationId = `app_${safePost}_${safeTutor}`.slice(0, 128);
+  try {
+    await setDoc(doc(firestore, 'tuitionApplications', applicationId), {
+      applicationId,
+      postId: params.postId,
+      guardianId: params.guardianId,
+      tutorId: params.tutorId,
+      ...(params.coverNote?.trim() ? { coverNote: params.coverNote.trim().slice(0, 600) } : {}),
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return applicationId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `tuitionApplications/${applicationId}`);
+  }
+}
+
+export async function updateTuitionApplicationByAdmin(params: {
+  adminId: string;
+  applicationId: string;
+  status: 'shortlisted' | 'accepted' | 'rejected';
+}): Promise<void> {
+  const firestore = assertDb();
+  try {
+    const batch = writeBatch(firestore);
+    batch.update(doc(firestore, 'tuitionApplications', params.applicationId), {
+      status: params.status,
+      updatedAt: serverTimestamp(),
+    });
+    const logId = makeId('log');
+    batch.set(doc(firestore, 'adminAuditLogs', logId), {
+      logId,
+      actorId: params.adminId,
+      action: `APPLICATION_${params.status.toUpperCase()}`,
+      entityType: 'tuitionApplications',
+      entityId: params.applicationId,
+      summary: `Tutor interest application ${params.applicationId} marked ${params.status} by Admin.`,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `tuitionApplications/${params.applicationId}`);
+  }
+}
+

@@ -37,6 +37,8 @@ import {
   type PolicyKey,
   type RefundRequestDoc,
   type SystemSettingsDoc,
+  type TuitionApplicationDoc,
+  type TuitionPostDoc,
   type TutorProfileDoc,
   type TutorWalletDoc,
   type UserRole,
@@ -72,6 +74,8 @@ export function TuitionMediaApp() {
 
   const [settings, setSettings] = useState<SystemSettingsDoc>(DEFAULT_CONFIGURABLE_SETTINGS);
   const [tuitions, setTuitions] = useState<ActiveTuitionDoc[]>([]);
+  const [tuitionPosts, setTuitionPosts] = useState<TuitionPostDoc[]>([]);
+  const [tuitionApplications, setTuitionApplications] = useState<TuitionApplicationDoc[]>([]);
   const [payments, setPayments] = useState<PaymentDoc[]>([]);
   const [refunds, setRefunds] = useState<RefundRequestDoc[]>([]);
   const [complaints, setComplaints] = useState<ComplaintDoc[]>([]);
@@ -94,10 +98,12 @@ export function TuitionMediaApp() {
         setSettings((prev) => ({ ...prev, ...loadedSettings }));
       }
       if (role === 'admin') {
-        const [tp, gp, at, p, r, c, e, rs, ca, pa, al] = await Promise.all([
+        const [tp, gp, at, posts, apps, p, r, c, e, rs, ca, pa, al] = await Promise.all([
           fetchScopedCollection<TutorProfileDoc>('tutorProfiles'),
           fetchScopedCollection<GuardianProfileDoc>('guardianProfiles'),
           fetchScopedCollection<ActiveTuitionDoc>('activeTuitions'),
+          fetchScopedCollection<TuitionPostDoc>('tuitionPosts'),
+          fetchScopedCollection<TuitionApplicationDoc>('tuitionApplications'),
           fetchScopedCollection<PaymentDoc>('payments'),
           fetchScopedCollection<RefundRequestDoc>('refundRequests'),
           fetchScopedCollection<ComplaintDoc>('complaints'),
@@ -110,6 +116,8 @@ export function TuitionMediaApp() {
         setTutorProfiles(tp);
         setGuardianProfiles(gp);
         setTuitions(at);
+        setTuitionPosts(posts);
+        setTuitionApplications(apps);
         setPayments(p);
         setRefunds(r);
         setComplaints(c);
@@ -133,11 +141,21 @@ export function TuitionMediaApp() {
         setContactApprovals(ca);
         setNotifications(n);
 
+        if (role === 'guardian') {
+          const ownPosts = await fetchScopedCollection<TuitionPostDoc>('tuitionPosts', 'guardianId', uid);
+          setTuitionPosts(ownPosts);
+          setTuitionApplications([]);
+        }
+
         if (role === 'tutor') {
-          const [rf, wtx] = await Promise.all([
+          const [openPosts, ownApps, rf, wtx] = await Promise.all([
+            fetchScopedCollection<TuitionPostDoc>('tuitionPosts', 'status', 'open'),
+            fetchScopedCollection<TuitionApplicationDoc>('tuitionApplications', 'tutorId', uid),
             fetchScopedCollection<RefundRequestDoc>('refundRequests', 'tutorId', uid),
             fetchScopedCollection<WalletTransactionDoc>('walletTransactions', 'tutorId', uid),
           ]);
+          setTuitionPosts(openPosts);
+          setTuitionApplications(ownApps);
           setRefunds(rf);
           setWalletTransactions(wtx);
           setWallet(null);
@@ -234,6 +252,8 @@ export function TuitionMediaApp() {
           tutorProfiles={tutorProfiles}
           guardianProfiles={guardianProfiles}
           activeTuitions={tuitions}
+          tuitionPosts={tuitionPosts}
+          tuitionApplications={tuitionApplications}
           payments={payments}
           refunds={refunds}
           complaints={complaints}
@@ -248,6 +268,76 @@ export function TuitionMediaApp() {
           onSignOut={handleLogout}
         />
         <OfflineIndicator lang={lang} />
+      </>
+    );
+  }
+
+  if (route === 'guardian' || route === 'tutor') {
+    const activeDashRole: 'guardian' | 'tutor' = route;
+    return (
+      <>
+        <FirebaseSetupBanner lang={lang} />
+        <RoleDashboard
+          role={activeDashRole}
+          lang={lang}
+          userId={authUser?.uid}
+          userProfile={{
+            displayName: authUser?.displayName,
+            email: authUser?.email,
+            photoURL: authUser?.photoURL,
+          }}
+          settings={settings}
+          tuitions={tuitions}
+          tuitionPosts={tuitionPosts}
+          tuitionApplications={activeDashRole === 'tutor' ? tuitionApplications : []}
+          payments={payments}
+          refunds={refunds}
+          complaints={complaints}
+          contactApprovals={contactApprovals}
+          notifications={notifications}
+          wallet={activeDashRole === 'tutor' ? wallet : null}
+          walletTransactions={activeDashRole === 'tutor' ? walletTransactions : []}
+          onOpenEmergency={() => setEmergencyOpen(true)}
+          onRefresh={() => authUser && loadRoleData(authUser.uid, activeDashRole)}
+          onToggleLang={setLang}
+          onBackHome={() => setRoute('home')}
+          onSignOut={authUser ? handleLogout : undefined}
+        />
+
+        <EmergencyHelpModal
+          open={emergencyOpen}
+          onClose={() => setEmergencyOpen(false)}
+          lang={lang}
+          userId={authUser?.uid}
+          userRole={activeDashRole}
+        />
+
+        <AuthModal
+          open={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+          lang={lang}
+          initialMode={authModalMode}
+          preferredRole={authPreferredRole}
+        />
+
+        <OfflineIndicator lang={lang} />
+
+        {authUser && needsOnboarding && (
+          <OnboardingModal
+            open={needsOnboarding}
+            lang={lang}
+            uid={authUser.uid}
+            email={authUser.email || ''}
+            displayName={authUser.displayName || ''}
+            defaultRole={activeDashRole}
+            onCompleted={async (role) => {
+              setNeedsOnboarding(false);
+              setUserRole(role);
+              setRoute(role);
+              await loadRoleData(authUser.uid, role);
+            }}
+          />
+        )}
       </>
     );
   }
@@ -422,45 +512,6 @@ export function TuitionMediaApp() {
             currentRole={userRole || undefined}
           />
         )}
-
-        {route === 'guardian' && (
-          <RoleDashboard
-            role="guardian"
-            lang={lang}
-            userId={authUser?.uid}
-            settings={settings}
-            tuitions={tuitions}
-            payments={payments}
-            refunds={refunds}
-            complaints={complaints}
-            contactApprovals={contactApprovals}
-            notifications={notifications}
-            wallet={null}
-            walletTransactions={[]}
-            onOpenEmergency={() => setEmergencyOpen(true)}
-            onRefresh={() => authUser && loadRoleData(authUser.uid, 'guardian')}
-          />
-        )}
-
-        {route === 'tutor' && (
-          <RoleDashboard
-            role="tutor"
-            lang={lang}
-            userId={authUser?.uid}
-            settings={settings}
-            tuitions={tuitions}
-            payments={payments}
-            refunds={refunds}
-            complaints={complaints}
-            contactApprovals={contactApprovals}
-            notifications={notifications}
-            wallet={wallet}
-            walletTransactions={walletTransactions}
-            onOpenEmergency={() => setEmergencyOpen(true)}
-            onRefresh={() => authUser && loadRoleData(authUser.uid, 'tutor')}
-          />
-        )}
-
       </main>
 
       <footer className="bg-white border-t border-slate-200 mt-auto">
@@ -488,7 +539,7 @@ export function TuitionMediaApp() {
         onClose={() => setEmergencyOpen(false)}
         lang={lang}
         userId={authUser?.uid}
-        userRole={route === 'tutor' ? 'tutor' : 'guardian'}
+        userRole={userRole === 'tutor' ? 'tutor' : 'guardian'}
       />
 
       <AuthModal

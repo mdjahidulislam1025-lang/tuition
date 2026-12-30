@@ -13,7 +13,7 @@ import {
   User,
 } from 'lucide-react';
 import { POLICY_LIST } from '../data/policies';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { makeId, uploadTutorPhoto, uploadTutorStudentId } from '../lib/firestoreService';
 import type { Language } from '../types/tuition';
 
@@ -58,7 +58,14 @@ export function OnboardingModal({
   const [phoneNumber, setPhoneNumber] = useState('');
   const [contactEmail, setContactEmail] = useState(email || '');
 
-  // Guardian fields
+  // Guardian fields (ALL required by user brief)
+  const [studentName, setStudentName] = useState('');
+  const [studentClass, setStudentClass] = useState('');
+  const [preferredTime, setPreferredTime] = useState('');
+  const [daysPerWeek, setDaysPerWeek] = useState('');
+  const [weeklyDaysCount, setWeeklyDaysCount] = useState('3');
+  const [monthlySalary, setMonthlySalary] = useState('');
+  const [guardianLocation, setGuardianLocation] = useState('');
   const [area, setArea] = useState('');
   const [city, setCity] = useState('Dhaka');
 
@@ -123,6 +130,16 @@ export function OnboardingModal({
 
   if (!open) return null;
 
+  const isAllowedFile = (file: File, allowPdf: boolean) => {
+    const type = (file.type || '').toLowerCase();
+    const name = (file.name || '').toLowerCase();
+    const isImage =
+      ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(type) ||
+      /\.(jpe?g|png|webp)$/.test(name);
+    const isPdf = type === 'application/pdf' || name.endsWith('.pdf');
+    return isImage || (allowPdf && isPdf);
+  };
+
   const handlePhotoChange = (file: File | null) => {
     if (photoPreview) URL.revokeObjectURL(photoPreview);
     if (!file) {
@@ -130,12 +147,12 @@ export function OnboardingModal({
       setPhotoPreview(null);
       return;
     }
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    if (!isAllowedFile(file, false)) {
       setError(lang === 'bn' ? 'ছবি JPG, PNG অথবা WebP ফরম্যাটে হতে হবে।' : 'Photo must be JPG, PNG, or WebP.');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError(lang === 'bn' ? 'ছবির সাইজ ৫ এমবি-এর কম হতে হবে।' : 'Photo must be under 5 MB.');
+    if (file.size > 10 * 1024 * 1024) {
+      setError(lang === 'bn' ? 'ছবির সাইজ ১০ এমবি-এর কম হতে হবে।' : 'Photo must be under 10 MB.');
       return;
     }
     setError(null);
@@ -150,7 +167,7 @@ export function OnboardingModal({
       setStudentIdPreview(null);
       return;
     }
-    if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)) {
+    if (!isAllowedFile(file, true)) {
       setError(
         lang === 'bn'
           ? 'Student ID অবশ্যই JPG, PNG, WebP অথবা PDF হতে হবে।'
@@ -164,16 +181,28 @@ export function OnboardingModal({
     }
     setError(null);
     setStudentIdFile(file);
-    setStudentIdPreview(file.type.startsWith('image/') ? URL.createObjectURL(file) : null);
+    const isImg =
+      file.type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(file.name || '');
+    setStudentIdPreview(isImg ? URL.createObjectURL(file) : null);
   };
 
   const isPhoneValid = /^[+0-9\-\s]{7,20}$/.test(phoneNumber.trim());
+  const isWhatsappValid = /^[+0-9\-\s]{7,20}$/.test(whatsappNumber.trim());
+  const salaryValue = Number(monthlySalary);
 
   const canSubmitGuardian =
     fullName.trim().length >= 2 &&
-    isPhoneValid &&
+    studentName.trim().length >= 2 &&
+    guardianLocation.trim().length >= 3 &&
     area.trim().length >= 2 &&
     city.trim().length >= 2 &&
+    studentClass.trim().length >= 1 &&
+    preferredTime.trim().length >= 2 &&
+    daysPerWeek.trim().length >= 1 &&
+    Number.isFinite(salaryValue) &&
+    salaryValue > 0 &&
+    isPhoneValid &&
+    isWhatsappValid &&
     policiesAccepted;
 
   const canSubmitTutor =
@@ -202,6 +231,22 @@ export function OnboardingModal({
       return;
     }
 
+    if (auth.currentUser && !auth.currentUser.emailVerified) {
+      try {
+        await auth.currentUser.reload();
+      } catch {
+        // ignore reload failure and rely on current flag
+      }
+      if (!auth.currentUser.emailVerified) {
+        setError(
+          lang === 'bn'
+            ? 'অনুগ্রহ করে প্রথমে আপনার ইমেইল ভেরিফাই করুন (ইনবক্স বা স্প্যাম ফোল্ডার চেক করুন) অথবা Google দিয়ে সাইন-ইন করে আবার চেষ্টা করুন।'
+            : 'Please verify your email address first (check inbox or spam) or sign in with Google, then try again.'
+        );
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       let photoPath: string | undefined;
@@ -209,11 +254,11 @@ export function OnboardingModal({
 
       if (role === 'tutor') {
         if (photoFile) {
-          setUploadStatus(lang === 'bn' ? 'ছবি আপলোড হচ্ছে...' : 'Uploading photo...');
+          setUploadStatus(lang === 'bn' ? 'ছবি প্রস্তুত ও আপলোড হচ্ছে...' : 'Compressing & saving photo...');
           photoPath = await uploadTutorPhoto(uid, photoFile);
         }
         if (studentIdFile) {
-          setUploadStatus(lang === 'bn' ? 'Student ID আপলোড হচ্ছে...' : 'Uploading Student ID...');
+          setUploadStatus(lang === 'bn' ? 'Student ID প্রস্তুত ও আপলোড হচ্ছে...' : 'Compressing & saving Student ID...');
           studentIdPath = await uploadTutorStudentId(uid, studentIdFile);
         }
       }
@@ -251,6 +296,10 @@ export function OnboardingModal({
         if (fbLink.trim()) privatePayload.fbLink = fbLink.trim().slice(0, 300);
         if (studentIdNumber.trim()) privatePayload.studentIdNumber = studentIdNumber.trim().slice(0, 80);
         if (studentIdPath) privatePayload.studentIdPath = studentIdPath;
+      } else {
+        privatePayload.currentLocation = guardianLocation.trim().slice(0, 300);
+        privatePayload.address = guardianLocation.trim().slice(0, 300);
+        privatePayload.whatsappNumber = whatsappNumber.trim().slice(0, 32);
       }
       batch.set(doc(db, 'users', uid, 'private', 'contact'), privatePayload);
 
@@ -286,13 +335,45 @@ export function OnboardingModal({
 
         batch.set(doc(db, 'tutorProfiles', uid), tutorDoc);
       } else {
+        const cleanArea = area.trim().slice(0, 120);
+        const cleanCity = city.trim().slice(0, 80);
+        const cleanClass = studentClass.trim().slice(0, 60);
+        const cleanTime = preferredTime.trim().slice(0, 80);
+        const cleanDays = daysPerWeek.trim().slice(0, 80);
+        const parsedWeekly = Math.min(7, Math.max(1, Number(weeklyDaysCount) || 3));
+
         batch.set(doc(db, 'guardianProfiles', uid), {
           uid,
           fullName: fullName.trim().slice(0, 120),
-          area: (area.trim() || 'Dhaka').slice(0, 120),
-          city: (city.trim() || 'Dhaka').slice(0, 80),
+          studentName: studentName.trim().slice(0, 120),
+          studentClass: cleanClass,
+          preferredTime: cleanTime,
+          daysPerWeek: cleanDays,
+          monthlySalary: salaryValue,
+          area: cleanArea,
+          city: cleanCity,
           blockedTutorIds: [],
           verificationStatus: 'pending',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        // Automatically publish initial open tuition post so registered teachers see it immediately
+        // (Mobile, WhatsApp, and exact street location are strictly NOT included here)
+        const postId = makeId('pst');
+        batch.set(doc(db, 'tuitionPosts', postId), {
+          postId,
+          guardianId: uid,
+          title: `Class ${cleanClass} Tuition — ${cleanArea}`.slice(0, 140),
+          studentClass: cleanClass,
+          area: cleanArea,
+          preferredTime: cleanTime,
+          daysLabel: cleanDays,
+          monthlySalary: salaryValue,
+          weeklyClassCount: parsedWeekly,
+          dailyClassDurationMinutes: 90,
+          preferredTutorGender: 'any',
+          status: 'open',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -317,19 +398,40 @@ export function OnboardingModal({
       await batch.commit();
       onCompleted(role);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Registration failed.';
-      if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+      let rawMsg = err instanceof Error ? err.message : 'Registration failed.';
+      if (rawMsg.startsWith('{') && rawMsg.includes('"error"')) {
+        try {
+          const parsed = JSON.parse(rawMsg) as { error?: string };
+          if (parsed.error) rawMsg = parsed.error;
+        } catch {
+          // keep rawMsg
+        }
+      }
+      const lower = rawMsg.toLowerCase();
+      if (lower.includes('permission') || lower.includes('insufficient')) {
         setError(
           lang === 'bn'
             ? 'অনুগ্রহ করে প্রথমে আপনার ইমেইল ভেরিফাই করুন (ইনবক্স/স্প্যাম চেক করুন) অথবা Google দিয়ে সাইন-ইন করে আবার চেষ্টা করুন।'
             : 'Please verify your email address first (check inbox/spam) or sign in with Google, then try again.'
         );
+      } else if (lower.includes('pdf') && lower.includes('450')) {
+        setError(
+          lang === 'bn'
+            ? 'PDF ফাইলের সাইজ ৪৫০ KB-এর নিচে হতে হবে। অনুগ্রহ করে ছবি (JPG/PNG) অথবা ছোট PDF দিন।'
+            : 'PDF file must be under 450 KB. Please upload a photo (JPG/PNG) or a smaller PDF.'
+        );
+      } else if (lower.includes('storage/')) {
+        setError(
+          lang === 'bn'
+            ? 'ফাইল আপলোড করা যায়নি। অনুগ্রহ করে একটি ছোট JPG বা PNG ছবি দিয়ে আবার চেষ্টা করুন।'
+            : 'Could not upload the file. Please try again with a smaller JPG or PNG image.'
+        );
       } else {
-        try {
-          handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
-        } catch (wrapped) {
-          setError(wrapped instanceof Error ? wrapped.message : msg);
-        }
+        setError(
+          lang === 'bn'
+            ? `রেজিস্ট্রেশন সম্পন্ন হয়নি: ${rawMsg.slice(0, 180)}`
+            : `Registration could not be completed: ${rawMsg.slice(0, 180)}`
+        );
       }
     } finally {
       setSubmitting(false);
@@ -412,21 +514,162 @@ export function OnboardingModal({
 
             {role === 'guardian' ? (
               <div className="space-y-4">
+                <p className="text-xs text-slate-600 bg-[#E6F4F2] border border-[#B2DFDB] rounded-xl px-3.5 py-2.5">
+                  {lang === 'bn'
+                    ? 'সবগুলো (*) ঘর পূরণ করা বাধ্যতামূলক। আপনার মোবাইল নম্বর, WhatsApp এবং সঠিক ঠিকানা শুধু Admin দেখতে পাবেন—টিচারদের কাছে কখনো প্রকাশ করা হবে না।'
+                    : 'All (*) fields are required to create a Guardian account. Mobile, WhatsApp, and exact location are strictly private (Admin only).'}
+                </p>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className={labelClass}>{lang === 'bn' ? 'পূর্ণ নাম *' : 'Full Name *'}</label>
+                    <label className={labelClass}>
+                      {lang === 'bn' ? 'অভিভাবকের নাম (Guardian Name) *' : 'Guardian Name *'}
+                    </label>
                     <input
                       type="text"
                       required
                       minLength={2}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
+                      placeholder={lang === 'bn' ? 'আপনার পূর্ণ নাম' : 'Your full name'}
                       className={inputClass}
                     />
                   </div>
                   <div>
                     <label className={labelClass}>
-                      {lang === 'bn' ? 'ফোন নম্বর (গোপন থাকবে) *' : 'Phone Number (Private) *'}
+                      {lang === 'bn' ? 'শিক্ষার্থীর নাম (Student Name) *' : 'Student Name *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      value={studentName}
+                      onChange={(e) => setStudentName(e.target.value)}
+                      placeholder={lang === 'bn' ? 'ছাত্র/ছাত্রীর নাম' : 'Student full name'}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>
+                      {lang === 'bn'
+                        ? 'সঠিক ঠিকানা (Correct Location — গোপন থাকবে) *'
+                        : 'Correct Location (Private) *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={3}
+                      value={guardianLocation}
+                      onChange={(e) => setGuardianLocation(e.target.value)}
+                      placeholder={
+                        lang === 'bn'
+                          ? 'যেমন: বাসা ১২, রোড ৪, ধানমন্ডি, ঢাকা'
+                          : 'e.g., House 12, Road 4, Dhanmondi, Dhaka'
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>
+                      {lang === 'bn' ? 'এলাকা (Area — পোস্টে দেখাবে) *' : 'Area (Public Summary) *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      value={area}
+                      onChange={(e) => setArea(e.target.value)}
+                      placeholder={lang === 'bn' ? 'যেমন: ধানমন্ডি' : 'e.g., Dhanmondi'}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>{lang === 'bn' ? 'শহর (City) *' : 'City *'}</label>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      placeholder="Dhaka"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>
+                      {lang === 'bn' ? 'শ্রেণি (Class) *' : 'Class *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={studentClass}
+                      onChange={(e) => setStudentClass(e.target.value)}
+                      placeholder={lang === 'bn' ? 'যেমন: Class 8 / HSC 1st Year' : 'e.g., Class 8 / HSC 1st Year'}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>
+                      {lang === 'bn' ? 'সময় (Time) *' : 'Preferred Time *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={preferredTime}
+                      onChange={(e) => setPreferredTime(e.target.value)}
+                      placeholder={lang === 'bn' ? 'যেমন: বিকাল ৪:০০ – ৫:৩০' : 'e.g., 4:00 PM – 5:30 PM'}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>
+                      {lang === 'bn' ? 'বার / দিন (Day) *' : 'Preferred Days (Day) *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={daysPerWeek}
+                      onChange={(e) => setDaysPerWeek(e.target.value)}
+                      placeholder={
+                        lang === 'bn' ? 'যেমন: শনি, সোম, বুধ (৩ দিন)' : 'e.g., Sat, Mon, Wed (3 days)'
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>
+                      {lang === 'bn' ? 'সপ্তাহে কত দিন *' : 'Days / Week *'}
+                    </label>
+                    <select
+                      value={weeklyDaysCount}
+                      onChange={(e) => setWeeklyDaysCount(e.target.value)}
+                      className={inputClass}
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                        <option key={d} value={String(d)}>
+                          {lang === 'bn' ? `${d} দিন / সপ্তাহ` : `${d} day${d > 1 ? 's' : ''} / week`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelClass}>
+                      {lang === 'bn' ? 'মাসিক বেতন (Salary BDT) *' : 'Monthly Salary (BDT) *'}
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      max={500000}
+                      value={monthlySalary}
+                      onChange={(e) => setMonthlySalary(e.target.value)}
+                      placeholder="e.g., 5000"
+                      className={`${inputClass} font-mono tabular-nums`}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>
+                      {lang === 'bn' ? 'মোবাইল নম্বর (গোপন) *' : 'Mobile Number (Private) *'}
                     </label>
                     <input
                       type="tel"
@@ -438,25 +681,18 @@ export function OnboardingModal({
                       className={`${inputClass} font-mono`}
                     />
                   </div>
-                  <div>
-                    <label className={labelClass}>{lang === 'bn' ? 'এলাকা *' : 'Area *'}</label>
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>
+                      {lang === 'bn' ? 'WhatsApp নম্বর (গোপন) *' : 'WhatsApp Number (Private) *'}
+                    </label>
                     <input
-                      type="text"
+                      type="tel"
                       required
-                      value={area}
-                      onChange={(e) => setArea(e.target.value)}
-                      placeholder={lang === 'bn' ? 'যেমন: ধানমন্ডি' : 'e.g., Dhanmondi'}
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>{lang === 'bn' ? 'শহর *' : 'City *'}</label>
-                    <input
-                      type="text"
-                      required
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className={inputClass}
+                      pattern="[+0-9\-\s]{7,20}"
+                      value={whatsappNumber}
+                      onChange={(e) => setWhatsappNumber(e.target.value)}
+                      placeholder="+8801XXXXXXXXX"
+                      className={`${inputClass} font-mono`}
                     />
                   </div>
                 </div>
