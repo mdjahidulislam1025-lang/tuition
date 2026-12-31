@@ -606,7 +606,7 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isVerified() &&
+      allow create: if isSignedIn() &&
         isValidId(uid) &&
         isOwner(uid) &&
         isValidUser(incoming(), uid) &&
@@ -615,7 +615,7 @@ service cloud.firestore {
         incoming().verificationStatus == 'pending' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerified() && isValidId(uid) && isValidUser(incoming(), uid) && (
+      allow update: if isSignedIn() && isValidId(uid) && isValidUser(incoming(), uid) && (
         isAdmin() || (
           isOwner(uid) &&
           incoming().uid == existing().uid &&
@@ -634,12 +634,12 @@ service cloud.firestore {
 
       // STRICT PII ISOLATION: Phone number, email, address
       match /private/contact {
-        allow get: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin());
+        allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
         allow list: if false;
-        allow create: if isVerified() && isValidId(uid) && isOwner(uid) &&
+        allow create: if isSignedIn() && isValidId(uid) && isOwner(uid) &&
           isValidPrivateContact(incoming(), uid) &&
           incoming().updatedAt == request.time;
-        allow update: if isVerified() && isValidId(uid) &&
+        allow update: if isSignedIn() && isValidId(uid) &&
           isValidPrivateContact(incoming(), uid) &&
           incoming().updatedAt == request.time &&
           (isAdmin() || isOwner(uid));
@@ -649,9 +649,9 @@ service cloud.firestore {
       // Strictly private uploaded files (compressed images / small PDFs stored in Firestore)
       // Eliminates storage/unknown failures when Firebase Storage bucket is unavailable
       match /files/{fileId} {
-        allow get: if isVerified() && isValidId(uid) && isValidId(fileId) && (isOwner(uid) || isAdmin());
-        allow list: if isVerified() && isValidId(uid) && (isOwner(uid) || isAdmin());
-        allow create: if isVerified() && isValidId(uid) && isValidId(fileId) && isOwner(uid) &&
+        allow get: if isSignedIn() && isValidId(uid) && isValidId(fileId) && (isOwner(uid) || isAdmin());
+        allow list: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+        allow create: if isSignedIn() && isValidId(uid) && isValidId(fileId) && isOwner(uid) &&
           isValidUserFile(incoming(), uid, fileId) &&
           incoming().createdAt == request.time;
         allow update, delete: if false;
@@ -662,12 +662,12 @@ service cloud.firestore {
     match /tutorProfiles/{uid} {
       allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isAdmin() || (isSignedIn() && existing().verificationStatus == 'verified');
-      allow create: if isVerified() && isValidId(uid) && isOwner(uid) &&
+      allow create: if isSignedIn() && isValidId(uid) && isOwner(uid) &&
         isValidTutorProfile(incoming(), uid) &&
         incoming().verificationStatus == 'pending' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerified() && isValidId(uid) && isValidTutorProfile(incoming(), uid) && (
+      allow update: if isSignedIn() && isValidId(uid) && isValidTutorProfile(incoming(), uid) && (
         isAdmin() || (
           isOwner(uid) &&
           incoming().uid == existing().uid &&
@@ -691,12 +691,12 @@ service cloud.firestore {
     match /guardianProfiles/{uid} {
       allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(uid) && isOwner(uid) &&
+      allow create: if isSignedIn() && isValidId(uid) && isOwner(uid) &&
         isValidGuardianProfile(incoming(), uid) &&
         incoming().verificationStatus == 'pending' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerified() && isValidId(uid) && isValidGuardianProfile(incoming(), uid) && (
+      allow update: if isSignedIn() && isValidId(uid) && isValidGuardianProfile(incoming(), uid) && (
         isAdmin() || (
           isOwner(uid) &&
           incoming().uid == existing().uid &&
@@ -718,13 +718,13 @@ service cloud.firestore {
         existing().status == 'open' || existing().guardianId == request.auth.uid || isAdmin()
       );
       allow list: if isAdmin() || (isSignedIn() && (existing().status == 'open' || existing().guardianId == request.auth.uid));
-      allow create: if isVerified() && isValidId(postId) &&
+      allow create: if isSignedIn() && isValidId(postId) &&
         isValidTuitionPost(incoming(), postId) &&
         incoming().guardianId == request.auth.uid &&
         incoming().status == 'open' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerified() && isValidId(postId) && isValidTuitionPost(incoming(), postId) && (
+      allow update: if isSignedIn() && isValidId(postId) && isValidTuitionPost(incoming(), postId) && (
         isAdmin() || (
           existing().guardianId == request.auth.uid &&
           existing().status != 'cancelled' &&
@@ -751,14 +751,14 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && (
         existing().tutorId == request.auth.uid || existing().guardianId == request.auth.uid
       ));
-      allow create: if isVerified() && isValidId(applicationId) &&
+      allow create: if isSignedIn() && isValidId(applicationId) &&
         isValidTuitionApplication(incoming(), applicationId) &&
         incoming().tutorId == request.auth.uid &&
         incoming().status == 'pending' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/tuitionPosts/$(incoming().postId));
-      allow update: if isVerified() && isValidId(applicationId) && isValidTuitionApplication(incoming(), applicationId) && (
+      allow update: if isSignedIn() && isValidId(applicationId) && isValidTuitionApplication(incoming(), applicationId) && (
         isAdmin() ||
         (existing().tutorId == request.auth.uid &&
           incoming().status == 'withdrawn' &&
@@ -783,7 +783,7 @@ service cloud.firestore {
         existing().guardianId == request.auth.uid || existing().tutorId == request.auth.uid
       ));
       allow create: if isAdmin() && isValidId(tuitionId) && isValidActiveTuition(incoming(), tuitionId);
-      allow update: if isVerified() && isValidId(tuitionId) && isValidActiveTuition(incoming(), tuitionId) && (
+      allow update: if isSignedIn() && isValidId(tuitionId) && isValidActiveTuition(incoming(), tuitionId) && (
         isAdmin() || (
           (existing().guardianId == request.auth.uid || existing().tutorId == request.auth.uid) &&
           existing().status != 'cancelled' &&
@@ -805,14 +805,14 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && (
         existing().guardianId == request.auth.uid || existing().tutorId == request.auth.uid
       ));
-      allow create: if isVerified() && isValidId(conversationId) &&
+      allow create: if isSignedIn() && isValidId(conversationId) &&
         isValidConversation(incoming(), conversationId) &&
         (incoming().guardianId == request.auth.uid || incoming().tutorId == request.auth.uid) &&
         incoming().contactApproved == false &&
         incoming().blocked == false &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerified() && isValidId(conversationId) && isValidConversation(incoming(), conversationId) && (
+      allow update: if isSignedIn() && isValidId(conversationId) && isValidConversation(incoming(), conversationId) && (
         isAdmin() || (
           (existing().guardianId == request.auth.uid || existing().tutorId == request.auth.uid) &&
           incoming().contactApproved == existing().contactApproved &&
@@ -828,7 +828,7 @@ service cloud.firestore {
           get(/databases/$(database)/documents/conversations/$(conversationId)).data.guardianId == request.auth.uid ||
           get(/databases/$(database)/documents/conversations/$(conversationId)).data.tutorId == request.auth.uid
         );
-        allow create: if isVerified() &&
+        allow create: if isSignedIn() &&
           isValidId(conversationId) &&
           isValidId(messageId) &&
           isValidMessage(incoming(), messageId, conversationId) &&
@@ -859,7 +859,7 @@ service cloud.firestore {
         isAdmin()
       );
       allow list: if isAdmin() || (isSignedIn() && existing().payerId == request.auth.uid);
-      allow create: if isVerified() && isValidId(paymentId) &&
+      allow create: if isSignedIn() && isValidId(paymentId) &&
         isValidPayment(incoming(), paymentId) &&
         incoming().payerId == request.auth.uid &&
         incoming().status in ['pending_verification', 'gateway_pending'] &&
@@ -893,7 +893,7 @@ service cloud.firestore {
         existing().tutorId == request.auth.uid || isAdmin()
       );
       allow list: if isAdmin() || (isSignedIn() && existing().tutorId == request.auth.uid);
-      allow create: if isVerified() && isValidId(refundId) &&
+      allow create: if isSignedIn() && isValidId(refundId) &&
         isValidRefundRequest(incoming(), refundId) &&
         incoming().tutorId == request.auth.uid &&
         incoming().status == 'refund_requested' &&
@@ -913,7 +913,7 @@ service cloud.firestore {
         existing().reporterId == request.auth.uid || isAdmin()
       );
       allow list: if isAdmin() || (isSignedIn() && existing().reporterId == request.auth.uid);
-      allow create: if isVerified() && isValidId(complaintId) &&
+      allow create: if isSignedIn() && isValidId(complaintId) &&
         isValidComplaint(incoming(), complaintId) &&
         incoming().reporterId == request.auth.uid &&
         incoming().status == 'submitted' &&
@@ -933,7 +933,7 @@ service cloud.firestore {
         existing().uploaderId == request.auth.uid || isAdmin()
       );
       allow list: if isAdmin() || (isSignedIn() && existing().uploaderId == request.auth.uid);
-      allow create: if isVerified() && isValidId(evidenceId) &&
+      allow create: if isSignedIn() && isValidId(evidenceId) &&
         isValidEvidence(incoming(), evidenceId) &&
         incoming().uploaderId == request.auth.uid &&
         incoming().createdAt == request.time;
@@ -946,7 +946,7 @@ service cloud.firestore {
         existing().reporterId == request.auth.uid || isAdmin()
       );
       allow list: if isAdmin() || (isSignedIn() && existing().reporterId == request.auth.uid);
-      allow create: if isVerified() && isValidId(reportId) &&
+      allow create: if isSignedIn() && isValidId(reportId) &&
         isValidEmergencyReport(incoming(), reportId) &&
         incoming().reporterId == request.auth.uid &&
         incoming().status == 'open' &&
@@ -968,14 +968,14 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && (
         existing().guardianId == request.auth.uid || existing().tutorId == request.auth.uid
       ));
-      allow create: if isVerified() && isValidId(approvalId) &&
+      allow create: if isSignedIn() && isValidId(approvalId) &&
         isValidContactApproval(incoming(), approvalId) &&
         (incoming().guardianId == request.auth.uid || incoming().tutorId == request.auth.uid) &&
         incoming().status == 'awaiting_consent' &&
         !('approvedBy' in incoming()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerified() && isValidId(approvalId) && isValidContactApproval(incoming(), approvalId) && (
+      allow update: if isSignedIn() && isValidId(approvalId) && isValidContactApproval(incoming(), approvalId) && (
         isAdmin() || (
           existing().status in ['awaiting_consent', 'pending_admin'] &&
           incoming().status in ['awaiting_consent', 'pending_admin'] &&
@@ -1008,7 +1008,7 @@ service cloud.firestore {
         existing().userId == request.auth.uid || isAdmin()
       );
       allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
-      allow create: if isVerified() && isValidId(acceptanceId) &&
+      allow create: if isSignedIn() && isValidId(acceptanceId) &&
         isValidPolicyAcceptance(incoming(), acceptanceId) &&
         incoming().userId == request.auth.uid &&
         incoming().acceptedAt == request.time;
@@ -1043,7 +1043,7 @@ service cloud.firestore {
       );
       allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
       allow create: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming(), notificationId);
-      allow update: if isVerified() && isValidId(notificationId) &&
+      allow update: if isSignedIn() && isValidId(notificationId) &&
         isValidNotification(incoming(), notificationId) &&
         existing().userId == request.auth.uid &&
         incoming().diff(existing()).affectedKeys().hasOnly(['read']);

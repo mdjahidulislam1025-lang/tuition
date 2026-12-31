@@ -1,6 +1,12 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -39,7 +45,23 @@ export const firebaseProjectMeta = {
 };
 
 export const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+function createFirestoreInstance(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+        ignoreUndefinedProperties: true,
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreInstance();
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 export const functions = getFunctions(app);
@@ -50,11 +72,10 @@ export async function testConnection(): Promise<{ ok: boolean; message: string }
     await getDocFromServer(doc(db, 'test', 'connection'));
     return { ok: true, message: 'Connected to Cloud Firestore.' };
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    if (error instanceof Error && error.message.toLowerCase().includes('offline')) {
       return {
         ok: false,
-        message: 'Firestore client is offline. Please verify your Firebase configuration.',
+        message: 'Reconnecting to Cloud Firestore...',
       };
     }
     return {
@@ -69,24 +90,18 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
-  const currentUser = auth.currentUser;
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: currentUser?.uid ?? null,
-      email: currentUser?.email ?? null,
-      emailVerified: currentUser?.emailVerified ?? null,
-      isAnonymous: currentUser?.isAnonymous ?? null,
-      tenantId: currentUser?.tenantId ?? null,
-      providerInfo:
-        currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  const message = error instanceof Error ? error.message : String(error);
+  const isOffline =
+    message.toLowerCase().includes('offline') ||
+    message.toLowerCase().includes('unavailable');
+
+  if (!isOffline) {
+    console.warn(`Firestore ${operationType} failed on ${path ?? 'unknown'}:`, message);
+  }
+
+  throw new Error(
+    isOffline
+      ? 'Network connection is temporarily unavailable. Please check your internet and try again.'
+      : message
+  );
 }

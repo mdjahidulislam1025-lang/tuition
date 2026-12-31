@@ -19,7 +19,7 @@ import { OnboardingModal } from './components/OnboardingModal';
 import { PolicyViewer } from './components/PolicyViewer';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { RoleDashboard } from './components/RoleDashboard';
-import { auth, isFirebaseConfigured, testConnection } from './lib/firebase';
+import { auth, isFirebaseConfigured } from './lib/firebase';
 import { fetchScopedCollection, fetchSystemSettings, fetchUserDoc } from './lib/firestoreService';
 import {
   DEFAULT_CONFIGURABLE_SETTINGS,
@@ -168,7 +168,6 @@ export function TuitionMediaApp() {
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) return;
-    testConnection().catch(() => {});
     const unsub = onAuthStateChanged(auth, async (u) => {
       setAuthUser(u);
       if (u) {
@@ -336,6 +335,10 @@ export function TuitionMediaApp() {
               setRoute(role);
               await loadRoleData(authUser.uid, role);
             }}
+            onCancel={() => {
+              setNeedsOnboarding(false);
+              setRoute('home');
+            }}
           />
         )}
       </>
@@ -489,13 +492,26 @@ export function TuitionMediaApp() {
             isSignedIn={Boolean(authUser)}
             userRole={userRole}
             settings={settings}
-            onHireTutor={() => (authUser ? setRoute('guardian') : openAuthModal('signup', 'guardian'))}
-            onBecomeTutor={() => (authUser ? setRoute('tutor') : openAuthModal('signup', 'tutor'))}
+            onHireTutor={() => {
+              if (!authUser) openAuthModal('signup', 'guardian');
+              else if (!userRole) {
+                setAuthPreferredRole('guardian');
+                setNeedsOnboarding(true);
+              } else setRoute('guardian');
+            }}
+            onBecomeTutor={() => {
+              if (!authUser) openAuthModal('signup', 'tutor');
+              else if (!userRole) {
+                setAuthPreferredRole('tutor');
+                setNeedsOnboarding(true);
+              } else setRoute('tutor');
+            }}
             onSignIn={() => openAuthModal('signin')}
             onOpenDashboard={() => {
               if (userRole === 'admin') setRoute('admin');
               else if (userRole === 'tutor') setRoute('tutor');
-              else setRoute('guardian');
+              else if (userRole === 'guardian') setRoute('guardian');
+              else setNeedsOnboarding(true);
             }}
             onOpenPolicy={(key) => openPolicy(key)}
             onOpenSupport={() => setRoute(userRole === 'tutor' ? 'tutor' : 'guardian')}
@@ -565,6 +581,10 @@ export function TuitionMediaApp() {
             setUserRole(role);
             setRoute(role);
             await loadRoleData(authUser.uid, role);
+          }}
+          onCancel={() => {
+            setNeedsOnboarding(false);
+            setRoute('home');
           }}
         />
       )}

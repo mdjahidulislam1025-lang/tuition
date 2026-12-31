@@ -11,9 +11,10 @@ import {
   MapPin,
   ShieldCheck,
   User,
+  X,
 } from 'lucide-react';
 import { POLICY_LIST } from '../data/policies';
-import { auth, db } from '../lib/firebase';
+import { db } from '../lib/firebase';
 import { makeId, uploadTutorPhoto, uploadTutorStudentId } from '../lib/firestoreService';
 import type { Language } from '../types/tuition';
 
@@ -25,6 +26,7 @@ interface OnboardingModalProps {
   displayName: string;
   defaultRole?: 'guardian' | 'tutor';
   onCompleted: (role: 'guardian' | 'tutor') => void;
+  onCancel?: () => void;
 }
 
 const GROUPS = ['Science', 'Business Studies', 'Humanities', 'Madrasah / Alim', 'Other'];
@@ -49,6 +51,7 @@ export function OnboardingModal({
   displayName,
   defaultRole = 'guardian',
   onCompleted,
+  onCancel,
 }: OnboardingModalProps) {
   const [role, setRole] = useState<'guardian' | 'tutor'>(defaultRole);
   const [tutorStep, setTutorStep] = useState<1 | 2 | 3 | 4>(1);
@@ -231,22 +234,6 @@ export function OnboardingModal({
       return;
     }
 
-    if (auth.currentUser && !auth.currentUser.emailVerified) {
-      try {
-        await auth.currentUser.reload();
-      } catch {
-        // ignore reload failure and rely on current flag
-      }
-      if (!auth.currentUser.emailVerified) {
-        setError(
-          lang === 'bn'
-            ? 'অনুগ্রহ করে প্রথমে আপনার ইমেইল ভেরিফাই করুন (ইনবক্স বা স্প্যাম ফোল্ডার চেক করুন) অথবা Google দিয়ে সাইন-ইন করে আবার চেষ্টা করুন।'
-            : 'Please verify your email address first (check inbox or spam) or sign in with Google, then try again.'
-        );
-        return;
-      }
-    }
-
     setSubmitting(true);
     try {
       let photoPath: string | undefined;
@@ -411,8 +398,8 @@ export function OnboardingModal({
       if (lower.includes('permission') || lower.includes('insufficient')) {
         setError(
           lang === 'bn'
-            ? 'অনুগ্রহ করে প্রথমে আপনার ইমেইল ভেরিফাই করুন (ইনবক্স/স্প্যাম চেক করুন) অথবা Google দিয়ে সাইন-ইন করে আবার চেষ্টা করুন।'
-            : 'Please verify your email address first (check inbox/spam) or sign in with Google, then try again.'
+            ? 'অনুগ্রহ করে একবার সাইন-আউট করে আবার লগইন করুন এবং পুনরায় চেষ্টা করুন।'
+            : 'Please sign out, sign back in, and try completing registration again.'
         );
       } else if (lower.includes('pdf') && lower.includes('450')) {
         setError(
@@ -458,25 +445,37 @@ export function OnboardingModal({
     >
       <div className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="px-5 py-4 bg-[#063B37] text-white flex items-center gap-3 shrink-0">
-          <ShieldCheck className="w-6 h-6 text-[#80CBC4] shrink-0" />
-          <div className="min-w-0">
-            <h2 className="text-base font-bold leading-tight">
-              {role === 'tutor'
-                ? lang === 'bn'
-                  ? 'টিউটর / শিক্ষক একাউন্ট রেজিস্ট্রেশন'
-                  : 'Teacher / Tutor Account Registration'
-                : lang === 'bn'
-                  ? 'অভিভাবক নিবন্ধন ও নীতিমালা সম্মতি'
-                  : 'Guardian Registration & Policy Acceptance'}
-            </h2>
-            <p className="text-[11px] text-[#B2DFDB] mt-0.5 flex items-center gap-1">
-              <Lock className="w-3 h-3 shrink-0" />
-              {lang === 'bn'
-                ? 'ফোন, WhatsApp, Email, FB ও Student ID কঠোরভাবে গোপন থাকবে।'
-                : 'Phone, WhatsApp, Email, FB link & Student ID are kept strictly private.'}
-            </p>
+        <div className="px-5 py-4 bg-[#063B37] text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <ShieldCheck className="w-6 h-6 text-[#80CBC4] shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-base font-bold leading-tight">
+                {role === 'tutor'
+                  ? lang === 'bn'
+                    ? 'টিউটর / শিক্ষক একাউন্ট রেজিস্ট্রেশন'
+                    : 'Teacher / Tutor Account Registration'
+                  : lang === 'bn'
+                    ? 'অভিভাবক নিবন্ধন ও নীতিমালা সম্মতি'
+                    : 'Guardian Registration & Policy Acceptance'}
+              </h2>
+              <p className="text-[11px] text-[#B2DFDB] mt-0.5 flex items-center gap-1">
+                <Lock className="w-3 h-3 shrink-0" />
+                {lang === 'bn'
+                  ? 'ফোন, WhatsApp, Email, FB ও Student ID কঠোরভাবে গোপন থাকবে।'
+                  : 'Phone, WhatsApp, Email, FB link & Student ID are kept strictly private.'}
+              </p>
+            </div>
           </div>
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/15 shrink-0 transition-colors"
+              aria-label={lang === 'bn' ? 'পেছনে যান' : 'Go back'}
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
@@ -1230,6 +1229,15 @@ export function OnboardingModal({
               >
                 <ChevronLeft className="w-4 h-4" />
                 {lang === 'bn' ? 'পূর্ববর্তী' : 'Back'}
+              </button>
+            ) : onCancel ? (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="inline-flex items-center gap-1 px-4 py-2 text-xs font-semibold text-slate-700 border border-slate-300 bg-white rounded-lg hover:bg-slate-100"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                {lang === 'bn' ? 'পেছনে যান' : 'Back'}
               </button>
             ) : (
               <span />

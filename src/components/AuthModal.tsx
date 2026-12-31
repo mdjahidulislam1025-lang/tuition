@@ -79,12 +79,8 @@ export function AuthModal({
     try {
       if (mode === 'signup') {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        await sendEmailVerification(cred.user);
-        setNotice(
-          lang === 'bn'
-            ? 'অ্যাকাউন্ট তৈরি হয়েছে! আপনার ইমেইলে পাঠানো Verification লিংক নিশ্চিত করে পুনরায় লগইন করুন।'
-            : 'Account created! Please verify your email address from your inbox before continuing.'
-        );
+        sendEmailVerification(cred.user).catch(() => {});
+        onClose();
       } else {
         await signInWithEmailAndPassword(auth, email.trim(), password);
         onClose();
